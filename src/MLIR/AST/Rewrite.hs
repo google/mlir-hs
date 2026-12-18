@@ -52,10 +52,10 @@ type OpRewriteM m = Operation -> RewriteBuilderT m RewriteResult
 type OpRewrite = OpRewriteM Identity
 
 extendValueMap :: MonadReader BlockAndValueMapping m => ValueMapping -> m a -> m a
-extendValueMap upd = local \(vm, bm) -> (vm <> upd, bm)
+extendValueMap upd = local \(vm, bm) -> (upd <> vm, bm)
 
 extendBlockMap :: MonadReader BlockAndValueMapping m => BlockMapping -> m a -> m a
-extendBlockMap upd = local \(vm, bm) -> (vm, bm <> upd)
+extendBlockMap upd = local \(vm, bm) -> (vm, upd <> bm)
 
 applyClosedOpRewrite :: OpRewrite -> AST.Operation -> AST.Operation
 applyClosedOpRewrite rule op = runIdentity $ applyClosedOpRewriteT rule op

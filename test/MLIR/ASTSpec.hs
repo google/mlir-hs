@@ -145,6 +145,33 @@ spec = do
         module {
         }|]
 
+    it "Matches FuncOp pattern bidirectionally" $ do
+      let fTy = FunctionType [Float32Type] [Float32Type]
+      let fn = FuncOp UnknownLocation "id" fTy $ Region []
+      case fn of
+        FuncOp _ name ty _ -> do
+          name `shouldBe` "id"
+          (ty == fTy) `shouldBe` True
+        _ -> expectationFailure "FuncOp pattern did not match constructed FuncOp"
+
+    it "Shadows outer value names during AST translation" $ do
+      let fTy = FunctionType [Float32Type, Float32Type] [Float32Type]
+      let m = ModuleOp $ Block "0" [] [
+                Do $ FuncOp UnknownLocation "shadow" fTy $ Region [
+                  Block "0" [("x", Float32Type), ("y", Float32Type)]
+                    [ "x" := Operation "arith.addf" UnknownLocation (Explicit [Float32Type]) ["x", "y"] [] [] NoAttrs
+                    , Do $ Func.Return UnknownLocation ["x"]
+                    ]
+                ]
+              ]
+      m `shouldShowAs` [r|
+        module {
+          func.func @shadow(%arg0: f32, %arg1: f32) -> f32 {
+            %0 = arith.addf %arg0, %arg1 : f32
+            return %0 : f32
+          }
+        }|]
+
     it "Can translate a module with location" $ do
       -- TODO(jpienaar): This builds the module explicitly using the Operation
       -- interface to set the opLocation on an Operation corresponding to a

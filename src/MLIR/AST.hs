@@ -229,7 +229,7 @@ pattern ModuleOp body = Operation
 
 pattern FuncAttrs :: Name -> Type -> M.Map Name Attribute
 pattern FuncAttrs name ty <-
-  ((\d -> (M.lookup "sym_name" d, M.lookup "type" d)) ->
+  ((\d -> (M.lookup "sym_name" d, M.lookup "function_type" d)) ->
    (Just (StringAttr name), Just (TypeAttr ty)))
   where FuncAttrs name ty = M.fromList [("sym_name", StringAttr name),
                                         ("function_type", TypeAttr ty)]
@@ -404,7 +404,7 @@ instance FromAST Block Native.Block where
     nativeBlockArgs <- getBlockArgs block
     let blockArgNames = fst <$> blockArgs
     let argValueEnv = M.fromList $ zip blockArgNames nativeBlockArgs
-    foldM_ (appendInstr block) (outerValueEnv <> argValueEnv) blockBody
+    foldM_ (appendInstr block) (argValueEnv <> outerValueEnv) blockBody
     return block
     where
       appendInstr :: Native.Block -> ValueMapping -> Binding -> IO ValueMapping
@@ -415,7 +415,7 @@ instance FromAST Block Native.Block where
                                         $(MlirOperation nativeOperation))
         } |]
         nativeResults <- getOperationResults nativeOperation
-        return $ valueEnv <> (M.fromList $ zip names nativeResults)
+        return $ M.fromList (zip names nativeResults) <> valueEnv
 
       getBlockArgs :: Native.Block -> IO [Native.Value]
       getBlockArgs block = do

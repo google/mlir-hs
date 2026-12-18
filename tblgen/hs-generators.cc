@@ -168,7 +168,7 @@ class OptionalAttrPattern : public AttrPattern {
       if (base.provided_constraints().empty()) {
         const char* kOptionalHandler = R"(
 pattern Optional{0} :: Maybe {1} -> Maybe Attribute
-pattern Optional{0} x <- ((\case Just ({2}) -> Just y; Nothing -> Nothing) -> x)
+pattern Optional{0} x <- ((\case Just ({2}) -> Just (Just y); Nothing -> Just Nothing; _ -> Nothing) -> Just x)
   where Optional{0} x = case x of Just y -> Just ({2}); Nothing -> Nothing
 )";
         os << llvm::formatv(kOptionalHandler, attr_kind, base.type(),
@@ -177,13 +177,14 @@ pattern Optional{0} x <- ((\case Just ({2}) -> Just y; Nothing -> Nothing) -> x)
         const char *kOptionalHandlerConstr = R"(
 data Maybe{0}Adapter = forall {4:$[ ]}. ({3:$[, ]}) => AdaptMaybe{0} (Maybe ({1}))
 
-unwrapMaybe{0} :: Maybe Attribute -> Maybe{0}Adapter
+unwrapMaybe{0} :: Maybe Attribute -> Maybe Maybe{0}Adapter
 unwrapMaybe{0} = \case
-  Just ({2}) -> AdaptMaybe{0} (Just y)
-  _ -> AdaptMaybe{0} {5:[]}Nothing
+  Just ({2}) -> Just (AdaptMaybe{0} (Just y))
+  Nothing -> Just (AdaptMaybe{0} {5:[]}Nothing)
+  _ -> Nothing
 
 pattern Optional{0} :: () => ({3:$[, ]}) => Maybe {1} -> Maybe Attribute
-pattern Optional{0} x <- (unwrapMaybe{0} -> AdaptMaybe{0} x)
+pattern Optional{0} x <- (unwrapMaybe{0} -> Just (AdaptMaybe{0} x))
   where Optional{0} x = case x of Just y -> Just ({2}); Nothing  -> Nothing
 )";
         std::vector<std::string> default_apps;

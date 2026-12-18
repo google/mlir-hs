@@ -13,6 +13,7 @@ license-file:   LICENSE
 build-type:     Custom
 extra-source-files:
     README.md
+    tblgen/*.cc
 
 source-repository head
   type: git
@@ -54,6 +55,7 @@ custom-setup
 library
   import: defaults
   hs-source-dirs: src
+  ghc-options: -Wall
   exposed-modules:
       MLIR.AST
     , MLIR.AST.Builder

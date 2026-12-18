@@ -23,6 +23,7 @@ import MLIR.AST.Builder
 import MLIR.AST.Serialize
 import MLIR.AST.Rewrite
 import qualified MLIR.AST.Dialect.Arith as Arith
+import qualified MLIR.AST.Dialect.ControlFlow as Cf
 import qualified MLIR.AST.Dialect.Func as Func
 import qualified MLIR.Native as MLIR
 
@@ -49,11 +50,25 @@ spec = do
                   Func.return [w]
       let m' = applyClosedOpRewrite replaceAddWithMul m
       verifyAndDump m'
-      where
-        replaceAddWithMul op = case op of
-          Arith.AddF _ _ x y -> ReplaceOne <$> Arith.mulf x y
-          _                  -> return Traverse
 
+    it "Preserves inner-region block shadowing during rewrites" $ do
+      let fTy = FunctionType [Float32Type] [Float32Type]
+      let m = ModuleOp $ Block "bb0" [] [
+                Do $ FuncOp UnknownLocation "f" fTy $ Region [
+                  Block "bb0" [("x", Float32Type)]
+                    [ "y" := Operation "arith.addf" UnknownLocation (Explicit [Float32Type]) ["x", "x"] [] [] NoAttrs
+                    , Do $ Cf.Branch UnknownLocation "bb1" ["y"]
+                    ],
+                  Block "bb1" [("z", Float32Type)]
+                    [ Do $ Func.Return UnknownLocation ["z"] ]
+                ]
+              ]
+      let m' = applyClosedOpRewrite replaceAddWithMul m
+      verifyAndDump m'
+  where
+    replaceAddWithMul op = case op of
+      Arith.AddF _ _ x y -> ReplaceOne <$> Arith.mulf x y
+      _                  -> return Traverse
 
 main :: IO ()
 main = hspec spec

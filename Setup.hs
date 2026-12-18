@@ -82,13 +82,13 @@ buildTblgen confFlags = do
   llvmConfig <- getLLVMConfig confFlags
   cxxFlags   <- words <$> llvmConfig ["--cxxflags"]
   ldFlags    <- words <$> llvmConfig ["--ldflags"]
-  cppFlags   <- words <$> llvmConfig ["--cppflags"]
   includeDir <- trim  <$> llvmConfig ["--includedir"]
   cc <- getCC confFlags
   let windowsLLVMVersion = "-" ++ (show $ head $ versionNumbers llvmVersion)
+  let llvmLibs = if os == "mingw32" then ["-lLLVM" ++ windowsLLVMVersion] else []
   ensureDirectory $ cwd </> ".bin"
-  cc $ sources ++ cxxFlags ++ ldFlags ++
-        [ "-lMLIR", if os == "mingw32" then "-lLLVM" ++ windowsLLVMVersion else "-lMLIRTableGen", "-lLLVMTableGen"
+  cc $ sources ++ cxxFlags ++ ldFlags ++ ["-lMLIR"] ++ llvmLibs ++
+        [ "-lMLIRTableGen", "-lLLVMTableGen"
         , "-o", cwd </> ".bin/mlir-hs-tblgen"]
   let tblgenProgram = ConfiguredProgram
         { programId           = "mlir-hs-tblgen"
