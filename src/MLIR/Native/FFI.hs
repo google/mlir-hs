@@ -31,18 +31,25 @@ C.include "<string.h>"
 C.include "<stdlib.h>"
 C.include "mlir-c/Support.h"
 
--- TODO(apaszke): Better buffering?
 C.verbatim [r|
 void HaskellMlirStringCallback(MlirStringRef ref, void* ctxRaw) {
+  if (ref.length == 0) return;
   void** ctx = ctxRaw;
   char** data_ptr = ctxRaw;
   size_t* size_ptr = ctx[1];
+  size_t* cap_ptr = ctx[2];
   size_t old_size = *size_ptr;
   size_t new_size = old_size + ref.length;
-  if (new_size == 0) return;
-  *data_ptr = realloc(*data_ptr, new_size);
-  *size_ptr = new_size;
+  if (new_size > *cap_ptr) {
+    size_t new_cap = *cap_ptr ? *cap_ptr : 256;
+    while (new_cap < new_size) new_cap *= 2;
+    char* grown = realloc(*data_ptr, new_cap);
+    if (!grown) abort();
+    *data_ptr = grown;
+    *cap_ptr = new_cap;
+  }
   memcpy((*data_ptr) + old_size, ref.data, ref.length);
+  *size_ptr = new_size;
 }
 |]
 
@@ -132,7 +139,7 @@ instance Show LogicalResult where
 -- | Indicates a successful completion of an MLIR operation.
 pattern Success :: LogicalResult
 pattern Success = UnsafeMkLogicalResult 1
--- | Indicates a filure of an MLIR operation. Inspect the diagnostics output
+-- | Indicates a failure of an MLIR operation. Inspect the diagnostics output
 -- to find the cause of the issue.
 pattern Failure :: LogicalResult
 pattern Failure = UnsafeMkLogicalResult 0

@@ -114,8 +114,8 @@ applyOpRewriteBlock rule Block{..} = do
 substOp :: MonadReader BlockAndValueMapping m => AST.Operation -> m Operation
 substOp op = do
   (valueMap, blockMap) <- ask
-  let newOperands = fmap (valueMap M.!) $ opOperands op
-  let newSuccessors = fmap (blockMap M.!) $ opSuccessors op
+  let newOperands = fmap (\k -> lookupOrError "operand" k valueMap) $ opOperands op
+  let newSuccessors = fmap (\k -> lookupOrError "successor block" k blockMap) $ opSuccessors op
   return $ op { opOperands = newOperands, opSuccessors = newSuccessors }
 
 -- TODO(apaszke): Multi-op-patterns. Sketch:

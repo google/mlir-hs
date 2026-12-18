@@ -54,6 +54,8 @@ module MLIR.Native (
     createEmptyModule,
     parseModule,
     destroyModule,
+    withEmptyModule,
+    withParsedModule,
     getModuleBody,
     moduleAsOperation,
     moduleFromOperation,
@@ -85,7 +87,7 @@ import qualified Language.C.Inline as C
 import Control.Monad
 import Control.Monad.IO.Class
 import Control.Monad.Trans.Cont
-import Control.Exception (bracket)
+import Control.Exception (bracket, finally)
 
 import MLIR.Native.FFI
 
@@ -212,7 +214,7 @@ getOperationFirstRegion op = nullable <$> [C.exp| MlirRegion {
     mlirOperationGetFirstRegion($(MlirOperation op))
   } |]
 
--- | Returns the next Block in a Region.
+-- | Returns the next Region in an Operation.
 getOperationNextRegion :: Region -> IO (Maybe Region)
 getOperationNextRegion region = nullable <$> [C.exp| MlirRegion {
     mlirRegionGetNextInOperation($(MlirRegion region))
@@ -286,7 +288,18 @@ destroyModule :: Module -> IO ()
 destroyModule m =
   [C.exp| void { mlirModuleDestroy($(MlirModule m)) } |]
 
--- | Retrieve the block containg all module definitions.
+-- | Run an IO action with a freshly created empty 'Module', destroying it afterwards.
+withEmptyModule :: Location -> (Module -> IO a) -> IO a
+withEmptyModule loc = bracket (createEmptyModule loc) destroyModule
+
+-- | Parse a 'Module' from a string and destroy it after the action completes.
+withParsedModule :: Context -> StringRef -> (Maybe Module -> IO a) -> IO a
+withParsedModule ctx str =
+  bracket (parseModule ctx str)
+          (\case Just m  -> destroyModule m
+                 Nothing -> return ())
+
+-- | Retrieve the block containing all module definitions.
 getModuleBody :: Module -> IO Block
 getModuleBody m = [C.exp| MlirBlock { mlirModuleGetBody($(MlirModule m)) } |]
 
@@ -351,26 +364,30 @@ createIdentifier ctx (StringRef ref size) =
 
 showSomething :: (Ptr () -> IO ()) -> IO BS.ByteString
 showSomething action = do
-  allocaArray @(Ptr ()) 2 \ctx ->
-    alloca @C.CSize \sizePtr -> do
-      poke sizePtr 0
-      pokeElemOff ctx 0 nullPtr
-      pokeElemOff ctx 1 $ castPtr sizePtr
-      let ctxFlat = (castPtr ctx) :: Ptr ()
-      action ctxFlat
-      dataPtr <- castPtr <$> peek ctx
-      size <- peek sizePtr
-      bs <- peekStringRef $ StringRef dataPtr size
-      free dataPtr
-      return bs
+  allocaArray @(Ptr ()) 3 \ctx ->
+    alloca @C.CSize \sizePtr ->
+      alloca @C.CSize \capPtr -> do
+        poke sizePtr 0
+        poke capPtr 0
+        pokeElemOff ctx 0 nullPtr
+        pokeElemOff ctx 1 $ castPtr sizePtr
+        pokeElemOff ctx 2 $ castPtr capPtr
+        let ctxFlat = (castPtr ctx) :: Ptr ()
+        (do action ctxFlat
+            dataPtr <- castPtr <$> peek ctx
+            size <- peek sizePtr
+            peekStringRef $ StringRef dataPtr size
+          ) `finally` (peek ctx >>= free . castPtr)
 
 -- | Unroll using a function that is equivalent to "get next" inside IO.
 unrollIOMaybe :: (a -> IO (Maybe a)) -> IO (Maybe a) -> IO [a]
-unrollIOMaybe fn z = do
-  x <- z
-  case x of
-      Nothing -> return []
-      Just x' -> (x':) <$> unrollIOMaybe fn (fn x')
+unrollIOMaybe fn = go []
+  where
+    go acc step = do
+      x <- step
+      case x of
+        Nothing -> return (reverse acc)
+        Just x' -> go (x' : acc) (fn x')
 
 --------------------------------------------------------------------------------
 -- Debugging utilities

@@ -44,7 +44,7 @@ operands = fmap operand
 newtype NameSupply = NameSupply { nextName :: Int }
 newtype NameSupplyT m a = NameSupplyT (StateT NameSupply m a)
                           deriving (Functor, Applicative, Monad,
-                                    MonadTrans, MonadFix,
+                                    MonadTrans, MonadFix, MonadIO,
                                     MonadReader r, MonadWriter w)
 
 instance MonadState s m => MonadState s (NameSupplyT m) where
@@ -84,15 +84,17 @@ data BlockBindings = BlockBindings
   }
 
 instance Semigroup BlockBindings where
-  BlockBindings bs args _ <> BlockBindings bs' args' loc' =
-    BlockBindings (bs <> bs') (args <> args') loc'
+  BlockBindings bs args loc <> BlockBindings bs' args' loc' =
+    BlockBindings (bs <> bs') (args <> args') $ case loc' of
+      UnknownLocation -> loc
+      _               -> loc'
 
 instance Monoid BlockBindings where
   mempty = BlockBindings mempty mempty UnknownLocation
 
 newtype BlockBuilderT m a = BlockBuilderT (StateT BlockBindings m a)
                             deriving (Functor, Applicative, Monad,
-                                      MonadTrans, MonadFix,
+                                      MonadTrans, MonadFix, MonadIO,
                                       MonadReader r, MonadWriter w)
 
 instance MonadState s m => MonadState s (BlockBuilderT m) where
@@ -119,8 +121,15 @@ runBlockBuilder (BlockBuilderT act) = do
   (result, BlockBindings binds args _) <- runStateT act mempty
   return (result, (unsnocList args, unsnocList binds))
 
+applyDefaultLocation :: Location -> Operation -> Operation
+applyDefaultLocation loc op = case opLocation op of
+  UnknownLocation -> op { opLocation = loc }
+  _               -> op
+
 instance Monad m => MonadBlockDecl (BlockBuilderT m) where
-  emitOp_ op = BlockBuilderT $ do
+  emitOp_ opNoLoc = BlockBuilderT $ do
+    loc <- gets blockDefaultLocation
+    let op = applyDefaultLocation loc opNoLoc
     case opResultTypes op of
       Inferred    -> error "Builder doesn't support inferred result types!"
       Explicit [] -> modify \s -> s { blockBindings = blockBindings s .:. (Do op) }
@@ -129,9 +138,7 @@ instance Monad m => MonadBlockDecl (BlockBuilderT m) where
 instance MonadNameSupply m => MonadBlockBuilder (BlockBuilderT m) where
   emitOp opNoLoc = BlockBuilderT $ do
     loc <- gets blockDefaultLocation
-    let op = case opLocation opNoLoc of
-          UnknownLocation -> opNoLoc { opLocation = loc }
-          _ -> opNoLoc
+    let op = applyDefaultLocation loc opNoLoc
     results <- case opResultTypes op of
       Inferred     -> error "Builder doesn't support inferred result types!"
       Explicit tys -> lift $ mapM freshValue tys
@@ -153,7 +160,7 @@ data RegionBuilderState = RegionBuilderState
   }
 newtype RegionBuilderT m a = RegionBuilderT (StateT RegionBuilderState m a)
                              deriving (Functor, Applicative, Monad,
-                                       MonadTrans, MonadFix,
+                                       MonadTrans, MonadFix, MonadIO,
                                        MonadReader r, MonadWriter w)
 
 instance MonadState s m => MonadState s (RegionBuilderT m) where
@@ -165,6 +172,11 @@ type BlockName = Name
 class Monad m => MonadRegionBuilder m where
   appendBlock :: BlockBuilderT m EndOfBlock -> m BlockName
 
+instance Monad m => MonadRegionBuilder (RegionBuilderT m) where
+  appendBlock builder = do
+    (EndOfBlock, (args, body)) <- runBlockBuilder builder
+    registerBlock args body
+
 endOfRegion :: Monad m => m ()
 endOfRegion = return ()
 
@@ -173,17 +185,18 @@ buildRegion (RegionBuilderT regionBuilder) =
   Region . unsnocList . blocks <$> execStateT regionBuilder (RegionBuilderState mempty 0)
 
 buildBlock :: Monad m => BlockBuilderT m EndOfBlock -> RegionBuilderT m BlockName
-buildBlock builder = RegionBuilderT $ do
+buildBlock builder = do
   (EndOfBlock, (args, body)) <- lift $ runBlockBuilder builder
-  makeBlock args body
-  where
-    makeBlock args body = do
-      curBlockId <- gets nextBlockId
-      modify (\s -> s { nextBlockId = nextBlockId s + 1 })
-      let blockName = "bb" <> (fromString $ show curBlockId)
-      let block = Block blockName (fmap (\(n :> t) -> (n, t)) args) body
-      modify (\s -> s { blocks = blocks s .:. block })
-      return blockName
+  registerBlock args body
+
+registerBlock :: Monad m => [Value] -> [Binding] -> RegionBuilderT m BlockName
+registerBlock args body = RegionBuilderT $ do
+  curBlockId <- gets nextBlockId
+  modify (\s -> s { nextBlockId = nextBlockId s + 1 })
+  let blockName = "bb" <> (fromString $ show curBlockId)
+  let block = Block blockName (fmap (\(n :> t) -> (n, t)) args) body
+  modify (\s -> s { blocks = blocks s .:. block })
+  return blockName
 
 --------------------------------------------------------------------------------
 -- Builtin dialect

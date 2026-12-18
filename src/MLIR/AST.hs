@@ -400,7 +400,7 @@ instance FromAST Region Native.Region where
 
 instance FromAST Block Native.Block where
   fromAST ctx (outerValueEnv, blockEnv) Block{..} = do
-    let block = blockEnv M.! blockName
+    let block = lookupOrError "block" blockName blockEnv
     nativeBlockArgs <- getBlockArgs block
     let blockArgNames = fst <$> blockArgs
     let argValueEnv = M.fromList $ zip blockArgNames nativeBlockArgs
@@ -526,7 +526,7 @@ instance FromAST Attribute Native.Attribute where
               mlirDenseF64ArrayGet($(MlirContext ctx), $(intptr_t size),
                                              $(const double* valuesPtr))
             } |]
-        _ -> error "Found aDenseArray datatype unsupported in the MLIR API"
+        _ -> error "Found a DenseArray datatype unsupported in the MLIR API"
     DenseElementsAttr ty storage -> do
       nativeType <- fromAST ctx env ty
       case storage of
@@ -598,9 +598,9 @@ instance FromAST Operation Native.Operation where
       Inferred -> return (CTrue, (0, nullPtr))
       Explicit types -> (CFalse,) <$> packFromAST ctx env types
     nativeLocation <- liftIO $ fromAST ctx env opLocation
-    (numOperands, nativeOperands) <- packArray $ fmap (valueEnv M.!) opOperands
+    (numOperands, nativeOperands) <- packArray $ fmap (\n -> lookupOrError "operand" n valueEnv) opOperands
     (numRegions, nativeRegions) <- packFromAST ctx env opRegions
-    (numSuccessors, nativeSuccessors) <- packArray $ fmap (blockEnv M.!) opSuccessors
+    (numSuccessors, nativeSuccessors) <- packArray $ fmap (\n -> lookupOrError "successor block" n blockEnv) opSuccessors
     (numAttributes, nativeAttributes) <- packNamedAttrs ctx env opAttributes
     -- NB: This is nullable when result type inference is enabled
     maybeOperation <- liftIO $ Native.nullable <$> [C.block| MlirOperation {
@@ -629,6 +629,11 @@ instance FromAST Operation Native.Operation where
 
 --------------------------------------------------------------------------------
 -- Utilities for AST -> Native translation
+
+lookupOrError :: String -> Name -> M.Map Name a -> a
+lookupOrError kind key m = case M.lookup key m of
+  Just v  -> v
+  Nothing -> error $ "Unknown " ++ kind ++ ": " ++ show key
 
 packNamedAttrs :: Native.Context -> ValueAndBlockMapping
                -> M.Map Name Attribute -> ContT r IO (C.CIntPtr, Ptr Native.NamedAttribute)
