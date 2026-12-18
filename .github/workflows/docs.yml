@@ -19,7 +19,8 @@ jobs:
       uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
 
     - name: Setup Haskell Stack
-      uses: actions/setup-haskell@v1
+      id: setup-haskell
+      uses: haskell-actions/setup@f7d8a55550ba6c8e4fdba2f1e56e14f595218dd9 # v2.5.1
       with:
         enable-stack: true
         stack-no-global: true
@@ -28,7 +29,7 @@ jobs:
     - name: Cache
       uses: actions/cache@v4
       with:
-        path: ~/.stack
+        path: ${{ steps.setup-haskell.outputs.stack-root }}
         key: ${{ runner.os }}-docs-${{ hashFiles('**/*.cabal', 'stack*.yaml') }}
         restore-keys: ${{ runner.os }}-docs-
 
@@ -46,7 +47,7 @@ jobs:
         path: 'llvm-project'
 
     - name: Ccache for C++ compilation
-      uses: hendrikmuhs/ccache-action@4687d037e4d7cf725512d9b819137a3af34d39b3
+      uses: hendrikmuhs/ccache-action@6d1841ec156c39a52b1b23a810da917ab98da1f4 # v1.2.10
       with:
         key: ${{ runner.os }}-ccache
 
