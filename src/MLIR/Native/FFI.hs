@@ -203,8 +203,8 @@ newtype ConversionPatternRewriter =
   ConversionPatternRewriterPtr (Ptr MlirConversionPatternRewriterObject)
   deriving Storable via (Ptr ())
 -- | A native configuration of the dialect conversion driver.
-newtype ConversionConfig = ConversionConfigPtr (Ptr MlirConversionConfigObject)
-                           deriving Storable via (Ptr ())
+newtype RawConversionConfig = RawConversionConfigPtr (Ptr MlirConversionConfigObject)
+                              deriving Storable via (Ptr ())
 data NamedAttribute  -- C structs cannot be represented in Haskell
 
 -- | A result code for many failable MLIR operations.
@@ -269,7 +269,7 @@ mlirCtx = mempty {
   , (C.TypeName "MlirConversionPattern", [t|RawConversionPattern|])
   , (C.TypeName "MlirTypeConverter", [t|RawTypeConverter|])
   , (C.TypeName "MlirConversionPatternRewriter", [t|ConversionPatternRewriter|])
-  , (C.TypeName "MlirConversionConfig", [t|ConversionConfig|])
+  , (C.TypeName "MlirConversionConfig", [t|RawConversionConfig|])
   ]
 }
 

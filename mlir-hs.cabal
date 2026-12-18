@@ -76,6 +76,7 @@ library
     , MLIR.AST.Rewrite
     , MLIR.AST.Serialize
     , MLIR.Native
+    , MLIR.Native.Conversion
     , MLIR.Native.Diagnostics
     , MLIR.Native.ExecutionEngine
     , MLIR.Native.FFI
@@ -118,6 +119,7 @@ test-suite spec
   other-modules:
       MLIR.ASTSpec
     , MLIR.BuilderSpec
+    , MLIR.ConversionSpec
     , MLIR.DiagnosticsSpec
     , MLIR.ExternalPassSpec
     , MLIR.IRMutationSpec

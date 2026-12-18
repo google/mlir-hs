@@ -82,6 +82,12 @@ instance IsRewriter PatternRewriter where
   asRewriterBase rw =
     [C.exp| MlirRewriterBase { mlirPatternRewriterAsBase($(MlirPatternRewriter rw)) } |]
 
+instance IsRewriter ConversionPatternRewriter where
+  asRewriterBase rw = [C.exp| MlirRewriterBase {
+      mlirPatternRewriterAsBase(
+          mlirConversionPatternRewriterAsPatternRewriter($(MlirConversionPatternRewriter rw)))
+    } |]
+
 --------------------------------------------------------------------------------
 -- IRRewriter
 
