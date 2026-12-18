@@ -19,6 +19,7 @@ import MLIR.AST
 import Data.String
 import Data.Functor
 import Control.Monad
+import Control.Monad.Fix (MonadFix)
 import Control.Monad.State.Strict
 import Control.Monad.Writer
 import Control.Monad.Reader

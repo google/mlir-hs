@@ -84,7 +84,9 @@ buildTblgen confFlags = do
   ldFlags    <- words <$> llvmConfig ["--ldflags"]
   includeDir <- trim  <$> llvmConfig ["--includedir"]
   cc <- getCC confFlags
-  let windowsLLVMVersion = "-" ++ (show $ head $ versionNumbers llvmVersion)
+  let windowsLLVMVersion = case versionNumbers llvmVersion of
+        (v:_) -> "-" ++ show v
+        []    -> ""
   let llvmLibs = if os == "mingw32" then ["-lLLVM" ++ windowsLLVMVersion] else []
   ensureDirectory $ cwd </> ".bin"
   cc $ sources ++ cxxFlags ++ ldFlags ++ ["-lMLIR"] ++ llvmLibs ++
@@ -117,7 +119,7 @@ buildTblgen confFlags = do
 
 ensureDirectory :: FilePath -> IO ()
 ensureDirectory path =
-    mapM_ ensureDirectoryNonrec $ tail $ scanl' (++) "" $ splitPath path
+    mapM_ ensureDirectoryNonrec $ drop 1 $ scanl' (++) "" $ splitPath path
   where
     ensureDirectoryNonrec dir = do
       exists <- doesDirectoryExist dir

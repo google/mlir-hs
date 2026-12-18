@@ -23,6 +23,8 @@ module MLIR.AST.Rewrite
   ) where
 
 import qualified Data.Map.Strict as M
+import Control.Monad (unless, void)
+import Control.Monad.Fix (MonadFix, mfix)
 import Control.Monad.Reader
 import Control.Monad.Identity
 

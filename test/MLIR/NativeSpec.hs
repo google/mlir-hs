@@ -106,18 +106,18 @@ spec = do
     it "Can extract first operation (Function) of module" $ \ctx -> do
       exampleModule <- liftM fromJust $
         MLIR.withStringRef exampleModuleStr $ MLIR.parseModule ctx
-      operations <- (MLIR.getModuleBody >=> MLIR.getBlockOperations) exampleModule
-      functionStr' <- MLIR.showOperation $ head operations
+      (op : _) <- (MLIR.getModuleBody >=> MLIR.getBlockOperations) exampleModule
+      functionStr' <- MLIR.showOperation op
       functionStr' `shouldStartWith` "func.func @add(%arg0: i32) -> i32"
       MLIR.destroyModule exampleModule
 
     it "Can show operations inside region of function" $ \ctx -> do
       exampleModule <- liftM fromJust $
         MLIR.withStringRef exampleModuleStr $ MLIR.parseModule ctx
-      operations <- (MLIR.getModuleBody >=> MLIR.getBlockOperations) exampleModule
-      regions <- MLIR.getOperationRegions (head operations)
-      blocks <- MLIR.getRegionBlocks (head regions)
-      ops <- MLIR.getBlockOperations $ head blocks
+      (op : _) <- (MLIR.getModuleBody >=> MLIR.getBlockOperations) exampleModule
+      (region : _) <- MLIR.getOperationRegions op
+      (block : _) <- MLIR.getRegionBlocks region
+      ops <- MLIR.getBlockOperations block
       opStrs <- sequence $ map MLIR.showOperation ops
       (BS.intercalate " ; " opStrs) `shouldBe` "%0 = arith.addi %arg0, %arg0 : i32 ; func.return %0 : i32"
       MLIR.destroyModule exampleModule

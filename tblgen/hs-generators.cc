@@ -554,7 +554,7 @@ void emitBuilderMethod(mlir::tblgen::Operator& op,
     }
   } else if (op.getNumResults() == 1) {
     result_type = "Value";
-    prologue = "Control.Monad.liftM Prelude.head ";
+    prologue = "Control.Monad.liftM (\\case { [res] -> res; _ -> Prelude.error \"Expected single result\" }) ";
   } else {
     result_type = "[Value]";
     prologue = "";
