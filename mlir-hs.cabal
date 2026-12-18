@@ -80,6 +80,8 @@ library
     , MLIR.Native.ExecutionEngine
     , MLIR.Native.FFI
     , MLIR.Native.Pass
+    , MLIR.Native.Rewrite
+    , MLIR.Native.Rewriter
   other-modules:
       MLIR.Native.Callback
   build-depends:
@@ -119,6 +121,7 @@ test-suite spec
     , MLIR.DiagnosticsSpec
     , MLIR.IRMutationSpec
     , MLIR.NativeSpec
+    , MLIR.NativeRewriteSpec
     , MLIR.PassPipelineSpec
     , MLIR.RewriteSpec
     , MLIR.Test.Generators
