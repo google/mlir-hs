@@ -119,6 +119,7 @@ test-suite spec
       MLIR.ASTSpec
     , MLIR.BuilderSpec
     , MLIR.DiagnosticsSpec
+    , MLIR.ExternalPassSpec
     , MLIR.IRMutationSpec
     , MLIR.NativeSpec
     , MLIR.NativeRewriteSpec

@@ -41,6 +41,23 @@ module MLIR.Native.Pass (
     IRPrintingConfig(..),
     defaultIRPrintingConfig,
     enableIRPrinting,
+    -- * External passes
+    ExternalPass,
+    ExternalPassSpec(..),
+    externalPass,
+    signalPassFailure,
+    createExternalPass,
+    createExternalPassWithTypeID,
+    TypeID,
+    TypeIDAllocator,
+    allocateTypeID,
+    withTypeIDAllocator,
+    DialectHandle,
+    arithDialectHandle,
+    funcDialectHandle,
+    llvmDialectHandle,
+    memrefDialectHandle,
+    scfDialectHandle,
     -- * Conversion passes
     addConvertMemRefToLLVMPass,
     addConvertArithToLLVMPass,
@@ -53,12 +70,28 @@ module MLIR.Native.Pass (
 
 import qualified Language.C.Inline as C
 import qualified Data.ByteString as BS
+import qualified Data.ByteString.Builder as BS (stringUtf8, toLazyByteString)
+import qualified Data.ByteString.Lazy as BSL
+import qualified Data.ByteString.Unsafe as BS
+import qualified Data.Map.Strict as M
 
-import Control.Exception (bracket)
-import Foreign.Marshal.Utils (fromBool)
+import Control.Concurrent.MVar
+import Control.Exception
+import Control.Monad.IO.Class
+import Control.Monad.Trans.Cont
+import Data.IORef
+import Foreign.C.String
+import Foreign.Marshal.Array
+import Foreign.Marshal.Utils (copyBytes, fromBool)
+import Foreign.Marshal.Alloc (free, mallocBytes)
+import Foreign.Ptr
+import Foreign.Storable (pokeByteOff)
+import System.IO.Unsafe (unsafePerformIO)
 
-import MLIR.Native (StringRef(..), withStringRef)
+import MLIR.Native (StringRef(..), withStringRef, getOperationLocation)
 import MLIR.Native.FFI
+import MLIR.Native.Callback
+import MLIR.Native.Diagnostics (emitError)
 
 C.context $ C.baseCtx <> mlirCtx
 
@@ -66,8 +99,14 @@ C.include "mlir-c/IR.h"
 C.include "mlir-c/Pass.h"
 C.include "mlir-c/Conversion.h"
 C.include "mlir-c/RegisterEverything.h"
+C.include "mlir-c/Dialect/Arith.h"
+C.include "mlir-c/Dialect/Func.h"
+C.include "mlir-c/Dialect/LLVM.h"
+C.include "mlir-c/Dialect/MemRef.h"
+C.include "mlir-c/Dialect/SCF.h"
 
 C.verbatim stringCallbackDecl
+C.verbatim callbackDecls
 
 --------------------------------------------------------------------------------
 -- Pass manager
@@ -237,6 +276,156 @@ enableIRPrinting pm IRPrintingConfig{..} = do
                                     mlirStringRefCreate(NULL, 0));
     mlirOpPrintingFlagsDestroy(flags);
   } |]
+
+--------------------------------------------------------------------------------
+-- External passes
+
+-- | A pass implemented in Haskell.
+data ExternalPassSpec = ExternalPassSpec
+  { passName              :: BS.ByteString
+    -- ^ Human-readable name of the pass.
+  , passArgument          :: BS.ByteString
+    -- ^ Command-line style argument, as shown in printed pipelines.
+  , passDescription       :: BS.ByteString
+  , passOpName            :: Maybe BS.ByteString
+    -- ^ Name of the operation the pass runs on, or 'Nothing' for any
+    -- operation. Because MLIR stores a non-owning reference to this name,
+    -- each distinct non-empty name is interned once for the lifetime of the
+    -- process.
+  , passDependentDialects :: [DialectHandle]
+    -- ^ Dialects whose operations the pass may create.
+  , passRun               :: Operation -> ExternalPass -> IO ()
+    -- ^ Run the pass on an operation. Call 'signalPassFailure' to fail.
+  }
+
+-- | A pass with the given argument (also used as its name) that runs on any
+-- operation.
+externalPass :: BS.ByteString -> (Operation -> ExternalPass -> IO ()) -> ExternalPassSpec
+externalPass argument = ExternalPassSpec argument argument "" Nothing []
+
+-- | Mark the currently running external pass as failed.
+signalPassFailure :: ExternalPass -> IO ()
+signalPassFailure pass =
+  [C.exp| void { mlirExternalPassSignalFailure($(MlirExternalPass pass)) } |]
+
+-- | Create a pass with a freshly allocated 'TypeID'. Ownership must be
+-- transferred to a pass manager with 'addOwnedPass' or
+-- 'addOwnedPassToOpPassManager' (MLIR's C API provides no standalone pass
+-- destructor).
+--
+-- The run callback may be invoked concurrently on several operations, and
+-- from threads not created by the Haskell runtime, when the context has
+-- multithreading enabled (see 'MLIR.Native.enableMultithreading').
+-- If it throws, an error diagnostic with the exception message is emitted at
+-- the operation's location and the pass fails.
+createExternalPass :: ExternalPassSpec -> IO Pass
+createExternalPass spec = do
+  typeId <- withMVar globalTypeIDAllocator allocateTypeID
+  createExternalPassWithTypeID typeId spec
+
+-- | Like 'createExternalPass', but with an explicit pass 'TypeID'. Instances
+-- sharing a 'TypeID' are considered the same pass by MLIR.
+createExternalPassWithTypeID :: TypeID -> ExternalPassSpec -> IO Pass
+createExternalPassWithTypeID typeId ExternalPassSpec{..} = do
+  -- MLIR keeps a reference to (rather than a copy of) the op name.
+  opName <- maybe (return (nullPtr, 0)) internString passOpName
+  let (opNamePtr, opNameLen) = opName
+      callback :: Callback2
+      callback op pass = do
+        let operation = OperationPtr $ castPtr op
+            externalPassHandle = ExternalPassPtr $ castPtr pass
+        passRun operation externalPassHandle `catch` \(e :: SomeException) -> do
+          loc <- getOperationLocation operation
+          emitError loc $ BSL.toStrict $ BS.toLazyByteString $ BS.stringUtf8 $
+            "Haskell exception in pass: " <> displayException e
+          signalPassFailure externalPassHandle
+        return 0
+  evalContT $ do
+    (namePtr, nameLen) <- byteStringRef passName
+    (argPtr, argLen) <- byteStringRef passArgument
+    (descPtr, descLen) <- byteStringRef passDescription
+    (numDeps, depsPtr) <- do
+      ptr <- ContT $ withArray passDependentDialects
+      return (fromIntegral $ length passDependentDialects, ptr)
+    liftIO $ mask_ $ do
+      userData <- newUserData callback
+      [C.block| MlirPass {
+        MlirExternalPassCallbacks callbacks = {
+          NULL, HaskellMlirFreeUserData, NULL, HaskellMlirCloneUserData,
+          HaskellMlirExternalPassRun};
+        return mlirCreateExternalPass(
+            $(MlirTypeID typeId),
+            mlirStringRefCreate($(const char* namePtr), $(size_t nameLen)),
+            mlirStringRefCreate($(const char* argPtr), $(size_t argLen)),
+            mlirStringRefCreate($(const char* descPtr), $(size_t descLen)),
+            mlirStringRefCreate($(const char* opNamePtr), $(size_t opNameLen)),
+            $(intptr_t numDeps), $(MlirDialectHandle* depsPtr),
+            callbacks, $(void* userData));
+      } |]
+  where
+    byteStringRef bs = do
+      (ptr, len) <- ContT $ BS.unsafeUseAsCStringLen bs
+      return (ptr, fromIntegral len :: C.CSize)
+
+-- | Allocate a new unique 'TypeID'. It remains valid until the allocator is
+-- destroyed.
+allocateTypeID :: TypeIDAllocator -> IO TypeID
+allocateTypeID allocator =
+  [C.exp| MlirTypeID { mlirTypeIDAllocatorAllocateTypeID($(MlirTypeIDAllocator allocator)) } |]
+
+-- | Run an action with a 'TypeIDAllocator'. All 'TypeID's allocated from it
+-- (and passes using them) must not be used after it is destroyed.
+withTypeIDAllocator :: (TypeIDAllocator -> IO a) -> IO a
+withTypeIDAllocator = bracket
+  [C.exp| MlirTypeIDAllocator { mlirTypeIDAllocatorCreate() } |]
+  (\a -> [C.exp| void { mlirTypeIDAllocatorDestroy($(MlirTypeIDAllocator a)) } |])
+
+-- | A process-wide allocator used by 'createExternalPass', protected by an
+-- 'MVar' because @mlir::TypeIDAllocator::allocate@ is not thread-safe.
+globalTypeIDAllocator :: MVar TypeIDAllocator
+globalTypeIDAllocator = unsafePerformIO $
+  [C.exp| MlirTypeIDAllocator { mlirTypeIDAllocatorCreate() } |] >>= newMVar
+{-# NOINLINE globalTypeIDAllocator #-}
+
+-- | Interned, never freed copies of operation names referenced by passes.
+internedStrings :: IORef (M.Map BS.ByteString (CString, C.CSize))
+internedStrings = unsafePerformIO $ newIORef M.empty
+{-# NOINLINE internedStrings #-}
+
+internString :: BS.ByteString -> IO (CString, C.CSize)
+internString str | BS.null str = return (nullPtr, 0)
+internString str = mask_ $ do
+  existing <- M.lookup str <$> readIORef internedStrings
+  case existing of
+    Just interned -> return interned
+    Nothing -> do
+      let len = BS.length str
+      copy <- mallocBytes (len + 1)
+      BS.unsafeUseAsCString str \src -> copyBytes copy src len
+      pokeByteOff copy len (0 :: C.CChar)
+      let interned = (copy, fromIntegral len)
+      res <- atomicModifyIORef' internedStrings \m -> case M.lookup str m of
+        Just other -> (m, Left other)
+        Nothing ->
+          let m' = M.insert str interned m
+          in m' `seq` (m', Right interned)
+      case res of
+        Left other -> free copy >> return other
+        Right inserted -> return inserted
+
+-- | Dialect handles commonly needed as 'passDependentDialects'.
+arithDialectHandle, funcDialectHandle, llvmDialectHandle,
+  memrefDialectHandle, scfDialectHandle :: DialectHandle
+arithDialectHandle = unsafePerformIO [C.exp| MlirDialectHandle { mlirGetDialectHandle__arith__() } |]
+{-# NOINLINE arithDialectHandle #-}
+funcDialectHandle = unsafePerformIO [C.exp| MlirDialectHandle { mlirGetDialectHandle__func__() } |]
+{-# NOINLINE funcDialectHandle #-}
+llvmDialectHandle = unsafePerformIO [C.exp| MlirDialectHandle { mlirGetDialectHandle__llvm__() } |]
+{-# NOINLINE llvmDialectHandle #-}
+memrefDialectHandle = unsafePerformIO [C.exp| MlirDialectHandle { mlirGetDialectHandle__memref__() } |]
+{-# NOINLINE memrefDialectHandle #-}
+scfDialectHandle = unsafePerformIO [C.exp| MlirDialectHandle { mlirGetDialectHandle__scf__() } |]
+{-# NOINLINE scfDialectHandle #-}
 
 --------------------------------------------------------------------------------
 -- Transform passes
