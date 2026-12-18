@@ -76,9 +76,12 @@ library
     , MLIR.AST.Rewrite
     , MLIR.AST.Serialize
     , MLIR.Native
+    , MLIR.Native.Diagnostics
     , MLIR.Native.ExecutionEngine
     , MLIR.Native.FFI
     , MLIR.Native.Pass
+  other-modules:
+      MLIR.Native.Callback
   build-depends:
       base >=4.7 && <5
     , inline-c
@@ -95,7 +98,7 @@ test-suite spec
   import: defaults
   type: exitcode-stdio-1.0
   main-is: Spec.hs
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
   hs-source-dirs: test
   build-depends:
       base >=4.7 && <5
@@ -113,7 +116,11 @@ test-suite spec
   other-modules:
       MLIR.ASTSpec
     , MLIR.BuilderSpec
+    , MLIR.DiagnosticsSpec
+    , MLIR.IRMutationSpec
     , MLIR.NativeSpec
+    , MLIR.PassPipelineSpec
     , MLIR.RewriteSpec
     , MLIR.Test.Generators
+    , MLIR.Test.Native
   build-tool-depends: hspec-discover:hspec-discover

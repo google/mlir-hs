@@ -26,6 +26,10 @@ import Text.RawString.QQ
 import Data.Int
 import Data.Coerce
 import qualified Data.Map as Map
+import qualified Data.ByteString as BS
+import Control.Exception (finally)
+import Foreign.Marshal.Alloc
+import Foreign.Marshal.Array
 
 C.include "<string.h>"
 C.include "<stdlib.h>"
@@ -73,6 +77,24 @@ data MlirValueObject
 data MlirIdentifierObject
 data MlirAffineExprObject
 data MlirAffineMapObject
+data MlirOpPassManagerObject
+data MlirExternalPassObject
+data MlirDiagnosticObject
+data MlirOpOperandObject
+data MlirTypeIDObject
+data MlirTypeIDAllocatorObject
+data MlirDialectHandleObject
+data MlirRewriterBaseObject
+data MlirPatternRewriterObject
+data MlirRewritePatternObject
+data MlirRewritePatternSetObject
+data MlirFrozenRewritePatternSetObject
+data MlirGreedyRewriteDriverConfigObject
+data MlirConversionTargetObject
+data MlirConversionPatternObject
+data MlirTypeConverterObject
+data MlirConversionPatternRewriterObject
+data MlirConversionConfigObject
 
 -- | A native MLIR context.
 newtype Context = ContextPtr (Ptr MlirContextObject)
@@ -124,6 +146,65 @@ newtype AffineExpr = AffineExprPtr (Ptr MlirAffineExprObject)
 -- | A native MLIR affine map object.
 newtype AffineMap = AffineMapPtr (Ptr MlirAffineMapObject)
                     deriving Storable via (Ptr ())
+-- | A native MLIR pass manager nested under a specific operation.
+newtype OpPassManager = OpPassManagerPtr (Ptr MlirOpPassManagerObject)
+                        deriving Storable via (Ptr ())
+-- | A handle to a running external pass, used to signal pass failure.
+newtype ExternalPass = ExternalPassPtr (Ptr MlirExternalPassObject)
+                       deriving Storable via (Ptr ())
+-- | A native MLIR diagnostic. Only valid within the diagnostic handler that
+-- received it.
+newtype Diagnostic = DiagnosticPtr (Ptr MlirDiagnosticObject)
+                     deriving Storable via (Ptr ())
+-- | A use of a 'Value' as an operand of an 'Operation'.
+newtype OpOperand = OpOperandPtr (Ptr MlirOpOperandObject)
+                    deriving Storable via (Ptr ())
+-- | A native MLIR type identifier.
+newtype TypeID = TypeIDPtr (Ptr MlirTypeIDObject)
+                 deriving Storable via (Ptr ())
+-- | An allocator of unique 'TypeID's.
+newtype TypeIDAllocator = TypeIDAllocatorPtr (Ptr MlirTypeIDAllocatorObject)
+                          deriving Storable via (Ptr ())
+-- | A handle used to register or load a dialect.
+newtype DialectHandle = DialectHandlePtr (Ptr MlirDialectHandleObject)
+                        deriving Storable via (Ptr ())
+-- | A native MLIR rewriter (@mlir::RewriterBase@).
+newtype RewriterBase = RewriterBasePtr (Ptr MlirRewriterBaseObject)
+                       deriving Storable via (Ptr ())
+-- | A native MLIR pattern rewriter, passed to rewrite pattern callbacks.
+newtype PatternRewriter = PatternRewriterPtr (Ptr MlirPatternRewriterObject)
+                          deriving Storable via (Ptr ())
+-- | A native MLIR rewrite pattern.
+newtype RawRewritePattern = RawRewritePatternPtr (Ptr MlirRewritePatternObject)
+                            deriving Storable via (Ptr ())
+-- | A native MLIR rewrite pattern set.
+newtype RawRewritePatternSet = RawRewritePatternSetPtr (Ptr MlirRewritePatternSetObject)
+                               deriving Storable via (Ptr ())
+-- | A native MLIR frozen rewrite pattern set.
+newtype RawFrozenRewritePatternSet =
+  RawFrozenRewritePatternSetPtr (Ptr MlirFrozenRewritePatternSetObject)
+  deriving Storable via (Ptr ())
+-- | A native configuration of the greedy pattern rewrite driver.
+newtype GreedyRewriteDriverConfig =
+  GreedyRewriteDriverConfigPtr (Ptr MlirGreedyRewriteDriverConfigObject)
+  deriving Storable via (Ptr ())
+-- | A native MLIR dialect conversion target.
+newtype RawConversionTarget = RawConversionTargetPtr (Ptr MlirConversionTargetObject)
+                              deriving Storable via (Ptr ())
+-- | A native MLIR conversion pattern.
+newtype RawConversionPattern = RawConversionPatternPtr (Ptr MlirConversionPatternObject)
+                               deriving Storable via (Ptr ())
+-- | A native MLIR type converter.
+newtype RawTypeConverter = RawTypeConverterPtr (Ptr MlirTypeConverterObject)
+                           deriving Storable via (Ptr ())
+-- | A native MLIR conversion pattern rewriter, passed to conversion pattern
+-- callbacks.
+newtype ConversionPatternRewriter =
+  ConversionPatternRewriterPtr (Ptr MlirConversionPatternRewriterObject)
+  deriving Storable via (Ptr ())
+-- | A native configuration of the dialect conversion driver.
+newtype ConversionConfig = ConversionConfigPtr (Ptr MlirConversionConfigObject)
+                           deriving Storable via (Ptr ())
 data NamedAttribute  -- C structs cannot be represented in Haskell
 
 -- | A result code for many failable MLIR operations.
@@ -171,8 +252,50 @@ mlirCtx = mempty {
   , (C.TypeName "MlirIdentifier", [t|Identifier|])
   , (C.TypeName "MlirAffineExpr", [t|AffineExpr|])
   , (C.TypeName "MlirAffineMap", [t|AffineMap|])
+  , (C.TypeName "MlirOpPassManager", [t|OpPassManager|])
+  , (C.TypeName "MlirExternalPass", [t|ExternalPass|])
+  , (C.TypeName "MlirDiagnostic", [t|Diagnostic|])
+  , (C.TypeName "MlirOpOperand", [t|OpOperand|])
+  , (C.TypeName "MlirTypeID", [t|TypeID|])
+  , (C.TypeName "MlirTypeIDAllocator", [t|TypeIDAllocator|])
+  , (C.TypeName "MlirDialectHandle", [t|DialectHandle|])
+  , (C.TypeName "MlirRewriterBase", [t|RewriterBase|])
+  , (C.TypeName "MlirPatternRewriter", [t|PatternRewriter|])
+  , (C.TypeName "MlirRewritePattern", [t|RawRewritePattern|])
+  , (C.TypeName "MlirRewritePatternSet", [t|RawRewritePatternSet|])
+  , (C.TypeName "MlirFrozenRewritePatternSet", [t|RawFrozenRewritePatternSet|])
+  , (C.TypeName "MlirGreedyRewriteDriverConfig", [t|GreedyRewriteDriverConfig|])
+  , (C.TypeName "MlirConversionTarget", [t|RawConversionTarget|])
+  , (C.TypeName "MlirConversionPattern", [t|RawConversionPattern|])
+  , (C.TypeName "MlirTypeConverter", [t|RawTypeConverter|])
+  , (C.TypeName "MlirConversionPatternRewriter", [t|ConversionPatternRewriter|])
+  , (C.TypeName "MlirConversionConfig", [t|ConversionConfig|])
   ]
 }
 
 nullable :: Coercible a (Ptr ()) => a -> Maybe a
 nullable x = if coerce x == nullPtr then Nothing else Just x
+
+-- | Run an action that receives a context pointer suitable for
+-- @HaskellMlirStringCallback@, and return its result together with all the
+-- text the callback accumulated.
+captureString :: (Ptr () -> IO a) -> IO (a, BS.ByteString)
+captureString action =
+  allocaArray @(Ptr ()) 3 \ctx ->
+    alloca @C.CSize \sizePtr ->
+      alloca @C.CSize \capPtr -> do
+        poke sizePtr 0
+        poke capPtr 0
+        pokeElemOff ctx 0 nullPtr
+        pokeElemOff ctx 1 $ castPtr sizePtr
+        pokeElemOff ctx 2 $ castPtr capPtr
+        (do result <- action (castPtr ctx)
+            dataPtr <- castPtr <$> peek ctx
+            size <- peek sizePtr
+            str <- BS.packCStringLen (dataPtr, fromIntegral size)
+            return (result, str)
+          ) `finally` (peek ctx >>= free . castPtr)
+
+-- | Like 'captureString', but only returns the accumulated text.
+showSomething :: (Ptr () -> IO ()) -> IO BS.ByteString
+showSomething action = snd <$> captureString action

@@ -29,7 +29,6 @@ import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as M
 
 import qualified MLIR.Native     as Native
-import qualified MLIR.Native.FFI as Native
 
 type Name = BS.ByteString
 
