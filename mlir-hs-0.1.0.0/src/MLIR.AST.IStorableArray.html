@@ -1,63 +1,80 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" type="text/css" href="style.css" /><script type="text/javascript" src="highlight.js"></script></head><body><pre><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">MLIR.AST.IStorableArray</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier">IStorableArray</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#unsafeWithIStorableArray"><span class="hs-identifier">unsafeWithIStorableArray</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-2"></span><span>
-</span><span id="line-3"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Ix</span></span><span>
-</span><span id="line-4"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Array.Storable</span></span><span>
-</span><span id="line-5"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Array.Base</span></span><span>
-</span><span id="line-6"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Ptr</span></span><span>
-</span><span id="line-7"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Storable</span></span><span>
-</span><span id="line-8"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">System.IO.Unsafe</span></span><span>
-</span><span id="line-9"></span><span>
-</span><span id="line-10"></span><span class="hs-keyword">newtype</span><span> </span><span id="IStorableArray"><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-var">IStorableArray</span></a></span></span><span> </span><span id="local-6989586621679503292"><span class="annot"><a href="#local-6989586621679503292"><span class="hs-identifier hs-type">i</span></a></span></span><span> </span><span id="local-6989586621679503291"><span class="annot"><a href="#local-6989586621679503291"><span class="hs-identifier hs-type">e</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="UnsafeIStorableArray"><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-var">UnsafeIStorableArray</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">StorableArray</span></span><span> </span><span class="annot"><a href="#local-6989586621679503292"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503291"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-11"></span><span>
-</span><span id="line-12"></span><span id="local-6989586621679503269"><span id="local-6989586621679503270"><span id="local-6989586621679503271"><span class="annot"><a href="MLIR.AST.IStorableArray.html#unsafeWithIStorableArray"><span class="hs-identifier hs-type">unsafeWithIStorableArray</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503271"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503270"><span class="hs-identifier hs-type">e</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="annot"><a href="#local-6989586621679503270"><span class="hs-identifier hs-type">e</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679503269"><span class="hs-identifier hs-type">c</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679503269"><span class="hs-identifier hs-type">c</span></a></span></span></span></span><span>
-</span><span id="line-13"></span><span id="unsafeWithIStorableArray"><span class="annot"><span class="annottext">unsafeWithIStorableArray :: IStorableArray i e -&gt; (Ptr e -&gt; IO c) -&gt; IO c
-</span><a href="MLIR.AST.IStorableArray.html#unsafeWithIStorableArray"><span class="hs-identifier hs-var hs-var">unsafeWithIStorableArray</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-type">UnsafeIStorableArray</span></a></span><span> </span><span id="local-6989586621679503268"><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503268"><span class="hs-identifier hs-var">arr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StorableArray i e -&gt; (Ptr e -&gt; IO c) -&gt; IO c
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" type="text/css" href="style.css" /><script type="text/javascript" src="highlight.js"></script></head><body><pre><span class="hs-comment">-- Copyright 2021 Google LLC</span><span>
+</span><span id="line-2"></span><span class="hs-comment">--</span><span>
+</span><span id="line-3"></span><span class="hs-comment">-- Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span><span>
+</span><span id="line-4"></span><span class="hs-comment">-- you may not use this file except in compliance with the License.</span><span>
+</span><span id="line-5"></span><span class="hs-comment">-- You may obtain a copy of the License at</span><span>
+</span><span id="line-6"></span><span class="hs-comment">--</span><span>
+</span><span id="line-7"></span><span class="hs-comment">--      http://www.apache.org/licenses/LICENSE-2.0</span><span>
+</span><span id="line-8"></span><span class="hs-comment">--</span><span>
+</span><span id="line-9"></span><span class="hs-comment">-- Unless required by applicable law or agreed to in writing, software</span><span>
+</span><span id="line-10"></span><span class="hs-comment">-- distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span><span>
+</span><span id="line-11"></span><span class="hs-comment">-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span><span>
+</span><span id="line-12"></span><span class="hs-comment">-- See the License for the specific language governing permissions and</span><span>
+</span><span id="line-13"></span><span class="hs-comment">-- limitations under the License.</span><span>
+</span><span id="line-14"></span><span>
+</span><span id="line-15"></span><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">MLIR.AST.IStorableArray</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier">IStorableArray</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#unsafeWithIStorableArray"><span class="hs-identifier">unsafeWithIStorableArray</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-16"></span><span>
+</span><span id="line-17"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Ix</span></span><span>
+</span><span id="line-18"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Array.Storable</span></span><span>
+</span><span id="line-19"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Array.Base</span></span><span>
+</span><span id="line-20"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Ptr</span></span><span>
+</span><span id="line-21"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Storable</span></span><span>
+</span><span id="line-22"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">System.IO.Unsafe</span></span><span>
+</span><span id="line-23"></span><span>
+</span><span id="line-24"></span><span class="hs-keyword">newtype</span><span> </span><span id="IStorableArray"><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-var">IStorableArray</span></a></span></span><span> </span><span id="local-6989586621679668162"><span class="annot"><a href="#local-6989586621679668162"><span class="hs-identifier hs-type">i</span></a></span></span><span> </span><span id="local-6989586621679668163"><span class="annot"><a href="#local-6989586621679668163"><span class="hs-identifier hs-type">e</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="UnsafeIStorableArray"><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-var">UnsafeIStorableArray</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">StorableArray</span></span><span> </span><span class="annot"><a href="#local-6989586621679668162"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668163"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-25"></span><span>
+</span><span id="line-26"></span><span id="local-6989586621679668104"><span id="local-6989586621679668105"><span id="local-6989586621679668107"><span class="annot"><a href="MLIR.AST.IStorableArray.html#unsafeWithIStorableArray"><span class="hs-identifier hs-type">unsafeWithIStorableArray</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668104"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668105"><span class="hs-identifier hs-type">e</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="annot"><a href="#local-6989586621679668105"><span class="hs-identifier hs-type">e</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679668107"><span class="hs-identifier hs-type">c</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679668107"><span class="hs-identifier hs-type">c</span></a></span></span></span></span><span>
+</span><span id="line-27"></span><span id="unsafeWithIStorableArray"><span class="annot"><span class="annottext">unsafeWithIStorableArray :: forall i e c. IStorableArray i e -&gt; (Ptr e -&gt; IO c) -&gt; IO c
+</span><a href="MLIR.AST.IStorableArray.html#unsafeWithIStorableArray"><span class="hs-identifier hs-var hs-var">unsafeWithIStorableArray</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-type">UnsafeIStorableArray</span></a></span><span> </span><span id="local-6989586621679668189"><span class="annot"><span class="annottext">StorableArray i e
+</span><a href="#local-6989586621679668189"><span class="hs-identifier hs-var">arr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StorableArray i e -&gt; (Ptr e -&gt; IO c) -&gt; IO c
 forall i e a. StorableArray i e -&gt; (Ptr e -&gt; IO a) -&gt; IO a
 </span><span class="hs-identifier hs-var">withStorableArray</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503268"><span class="hs-identifier hs-var">arr</span></a></span><span>
-</span><span id="line-14"></span><span>
-</span><span id="line-15"></span><span id="local-6989586621679503266"><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679503256"><span id="local-6989586621679503258"><span id="local-6989586621679503260"><span class="annot"><span class="hs-identifier hs-type">Storable</span></span><span> </span><span class="annot"><a href="#local-6989586621679503266"><span class="hs-identifier hs-type">e</span></a></span><span> </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IArray</span></span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503266"><span class="hs-identifier hs-type">e</span></a></span></span></span></span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-16"></span><span>  </span><span id="local-6989586621679503254"><span class="annot"><span class="annottext">bounds :: IStorableArray i e -&gt; (i, i)
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var">bounds</span></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-type">UnsafeIStorableArray</span></a></span><span> </span><span id="local-6989586621679503252"><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503252"><span class="hs-identifier hs-var">arr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (i, i) -&gt; (i, i)
+</span><a href="#local-6989586621679668189"><span class="hs-identifier hs-var">arr</span></a></span><span>
+</span><span id="line-28"></span><span>
+</span><span id="line-29"></span><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679668132"><span id="local-6989586621679668197"><span id="local-6989586621679668203"><span id="local-6989586621679668208"><span class="annot"><span class="hs-identifier hs-type">Storable</span></span><span> </span><span class="annot"><a href="#local-6989586621679668132"><span class="hs-identifier hs-type">e</span></a></span><span> </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IArray</span></span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668132"><span class="hs-identifier hs-type">e</span></a></span></span></span></span></span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-30"></span><span>  </span><span id="local-6989586621679668217"><span class="annot"><span class="annottext">bounds :: forall i. Ix i =&gt; IStorableArray i e -&gt; (i, i)
+</span><a href="#local-6989586621679668217"><span class="hs-identifier hs-var hs-var hs-var hs-var">bounds</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-type">UnsafeIStorableArray</span></a></span><span> </span><span id="local-6989586621679668219"><span class="annot"><span class="annottext">StorableArray i e
+</span><a href="#local-6989586621679668219"><span class="hs-identifier hs-var">arr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (i, i) -&gt; (i, i)
 forall a. IO a -&gt; a
 </span><span class="hs-identifier hs-var">unsafeDupablePerformIO</span></span><span> </span><span class="annot"><span class="annottext">(IO (i, i) -&gt; (i, i)) -&gt; IO (i, i) -&gt; (i, i)
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e -&gt; IO (i, i)
+forall i. Ix i =&gt; StorableArray i e -&gt; IO (i, i)
 forall (a :: * -&gt; * -&gt; *) e (m :: * -&gt; *) i.
 (MArray a e m, Ix i) =&gt;
 a i e -&gt; m (i, i)
 </span><span class="hs-identifier hs-var">getBounds</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503252"><span class="hs-identifier hs-var">arr</span></a></span><span>
-</span><span id="line-17"></span><span>  </span><span id="local-6989586621679503249"><span class="annot"><span class="annottext">numElements :: IStorableArray i e -&gt; Int
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var">numElements</span></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(i, i) -&gt; Int
+</span><a href="#local-6989586621679668219"><span class="hs-identifier hs-var">arr</span></a></span><span>
+</span><span id="line-31"></span><span>  </span><span id="local-6989586621679668226"><span class="annot"><span class="annottext">numElements :: forall i. Ix i =&gt; IStorableArray i e -&gt; Int
+</span><a href="#local-6989586621679668226"><span class="hs-identifier hs-var hs-var hs-var hs-var">numElements</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(i, i) -&gt; Int
 forall a. Ix a =&gt; (a, a) -&gt; Int
 </span><span class="hs-identifier hs-var">rangeSize</span></span><span> </span><span class="annot"><span class="annottext">((i, i) -&gt; Int)
 -&gt; (IStorableArray i e -&gt; (i, i)) -&gt; IStorableArray i e -&gt; Int
 forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
 </span><span class="hs-operator hs-var">.</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e -&gt; (i, i)
+forall i. Ix i =&gt; IStorableArray i e -&gt; (i, i)
 forall (a :: * -&gt; * -&gt; *) e i.
 (IArray a e, Ix i) =&gt;
 a i e -&gt; (i, i)
 </span><span class="hs-identifier hs-var">bounds</span></span><span>
-</span><span id="line-18"></span><span>  </span><span id="local-6989586621679503245"><span class="annot"><span class="annottext">unsafeArray :: (i, i) -&gt; [(Int, e)] -&gt; IStorableArray i e
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var">unsafeArray</span></span></span><span> </span><span id="local-6989586621679503243"><span class="annot"><span class="annottext">(i, i)
-</span><a href="#local-6989586621679503243"><span class="hs-identifier hs-var">bs</span></a></span></span><span> </span><span id="local-6989586621679503242"><span class="annot"><span class="annottext">[(Int, e)]
-</span><a href="#local-6989586621679503242"><span class="hs-identifier hs-var">inits</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (IStorableArray i e) -&gt; IStorableArray i e
+</span><span id="line-32"></span><span>  </span><span id="local-6989586621679668242"><span class="annot"><span class="annottext">unsafeArray :: forall i. Ix i =&gt; (i, i) -&gt; [(Int, e)] -&gt; IStorableArray i e
+</span><a href="#local-6989586621679668242"><span class="hs-identifier hs-var hs-var hs-var hs-var">unsafeArray</span></a></span></span><span> </span><span id="local-6989586621679668244"><span class="annot"><span class="annottext">(i, i)
+</span><a href="#local-6989586621679668244"><span class="hs-identifier hs-var">bs</span></a></span></span><span> </span><span id="local-6989586621679668245"><span class="annot"><span class="annottext">[(Int, e)]
+</span><a href="#local-6989586621679668245"><span class="hs-identifier hs-var">inits</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (IStorableArray i e) -&gt; IStorableArray i e
 forall a. IO a -&gt; a
 </span><span class="hs-identifier hs-var">unsafeDupablePerformIO</span></span><span> </span><span class="annot"><span class="annottext">(IO (IStorableArray i e) -&gt; IStorableArray i e)
 -&gt; IO (IStorableArray i e) -&gt; IStorableArray i e
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-19"></span><span>    </span><span id="local-6989586621679503241"><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503241"><span class="hs-identifier hs-var">arr</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">(i, i) -&gt; IO (StorableArray i e)
+</span><span id="line-33"></span><span>    </span><span id="local-6989586621679668246"><span class="annot"><span class="annottext">StorableArray i e
+</span><a href="#local-6989586621679668246"><span class="hs-identifier hs-var">arr</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">(i, i) -&gt; IO (StorableArray i e)
+forall i. Ix i =&gt; (i, i) -&gt; IO (StorableArray i e)
 forall (a :: * -&gt; * -&gt; *) e (m :: * -&gt; *) i.
 (MArray a e m, Ix i) =&gt;
 (i, i) -&gt; m (a i e)
 </span><span class="hs-identifier hs-var">newArray_</span></span><span> </span><span class="annot"><span class="annottext">(i, i)
-</span><a href="#local-6989586621679503243"><span class="hs-identifier hs-var">bs</span></a></span><span>
-</span><span id="line-20"></span><span>    </span><span class="annot"><span class="annottext">((Int, e) -&gt; IO ()) -&gt; [(Int, e)] -&gt; IO ()
+</span><a href="#local-6989586621679668244"><span class="hs-identifier hs-var">bs</span></a></span><span>
+</span><span id="line-34"></span><span>    </span><span class="annot"><span class="annottext">((Int, e) -&gt; IO ()) -&gt; [(Int, e)] -&gt; IO ()
 forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
 (Foldable t, Monad m) =&gt;
 (a -&gt; m b) -&gt; t a -&gt; m ()
@@ -67,13 +84,15 @@ forall a b c. (a -&gt; b -&gt; c) -&gt; (a, b) -&gt; c
 -&gt; (Int -&gt; e -&gt; IO ()) -&gt; (Int, e) -&gt; IO ()
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e -&gt; Int -&gt; e -&gt; IO ()
+forall i. Ix i =&gt; StorableArray i e -&gt; Int -&gt; e -&gt; IO ()
 forall (a :: * -&gt; * -&gt; *) e (m :: * -&gt; *) i.
 (MArray a e m, Ix i) =&gt;
 a i e -&gt; Int -&gt; e -&gt; m ()
 </span><span class="hs-identifier hs-var">unsafeWrite</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503241"><span class="hs-identifier hs-var">arr</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[(Int, e)]
-</span><a href="#local-6989586621679503242"><span class="hs-identifier hs-var">inits</span></a></span><span>
-</span><span id="line-21"></span><span>    </span><span class="annot"><span class="annottext">IStorableArray i e -&gt; IO (IStorableArray i e)
+</span><a href="#local-6989586621679668246"><span class="hs-identifier hs-var">arr</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[(Int, e)]
+</span><a href="#local-6989586621679668245"><span class="hs-identifier hs-var">inits</span></a></span><span>
+</span><span id="line-35"></span><span>    </span><span class="annot"><span class="annottext">IStorableArray i e -&gt; IO (IStorableArray i e)
+forall a. a -&gt; IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">(IStorableArray i e -&gt; IO (IStorableArray i e))
 -&gt; IStorableArray i e -&gt; IO (IStorableArray i e)
@@ -81,73 +100,79 @@ forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e -&gt; IStorableArray i e
 forall i e. StorableArray i e -&gt; IStorableArray i e
 </span><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-var">UnsafeIStorableArray</span></a></span><span> </span><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503241"><span class="hs-identifier hs-var">arr</span></a></span><span>
-</span><span id="line-22"></span><span>  </span><span id="local-6989586621679503236"><span class="annot"><span class="annottext">unsafeAt :: IStorableArray i e -&gt; Int -&gt; e
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var">unsafeAt</span></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-type">UnsafeIStorableArray</span></a></span><span> </span><span id="local-6989586621679503234"><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503234"><span class="hs-identifier hs-var">arr</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679503233"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679503233"><span class="hs-identifier hs-var">i</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO e -&gt; e
+</span><a href="#local-6989586621679668246"><span class="hs-identifier hs-var">arr</span></a></span><span>
+</span><span id="line-36"></span><span>  </span><span id="local-6989586621679668254"><span class="annot"><span class="annottext">unsafeAt :: forall i. Ix i =&gt; IStorableArray i e -&gt; Int -&gt; e
+</span><a href="#local-6989586621679668254"><span class="hs-identifier hs-var hs-var hs-var hs-var">unsafeAt</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#UnsafeIStorableArray"><span class="hs-identifier hs-type">UnsafeIStorableArray</span></a></span><span> </span><span id="local-6989586621679668256"><span class="annot"><span class="annottext">StorableArray i e
+</span><a href="#local-6989586621679668256"><span class="hs-identifier hs-var">arr</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679668257"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679668257"><span class="hs-identifier hs-var">i</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO e -&gt; e
 forall a. IO a -&gt; a
 </span><span class="hs-identifier hs-var">unsafeDupablePerformIO</span></span><span> </span><span class="annot"><span class="annottext">(IO e -&gt; e) -&gt; IO e -&gt; e
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e -&gt; Int -&gt; IO e
+forall i. Ix i =&gt; StorableArray i e -&gt; Int -&gt; IO e
 forall (a :: * -&gt; * -&gt; *) e (m :: * -&gt; *) i.
 (MArray a e m, Ix i) =&gt;
 a i e -&gt; Int -&gt; m e
 </span><span class="hs-identifier hs-var">unsafeRead</span></span><span> </span><span class="annot"><span class="annottext">StorableArray i e
-</span><a href="#local-6989586621679503234"><span class="hs-identifier hs-var">arr</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679503233"><span class="hs-identifier hs-var">i</span></a></span></span><span>
-</span><span id="line-23"></span><span>
-</span><span id="line-24"></span><span id="local-6989586621679503230"><span id="local-6989586621679503231"><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679503225"><span id="local-6989586621679503227"><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ix</span></span><span> </span><span class="annot"><a href="#local-6989586621679503231"><span class="hs-identifier hs-type">i</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Show</span></span><span> </span><span class="annot"><a href="#local-6989586621679503231"><span class="hs-identifier hs-type">i</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Show</span></span><span> </span><span class="annot"><a href="#local-6989586621679503230"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Storable</span></span><span> </span><span class="annot"><a href="#local-6989586621679503230"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Show</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503231"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503230"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span></span></span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-25"></span><span>  </span><span id="local-6989586621679503223"><span class="annot"><span class="annottext">showsPrec :: Int -&gt; IStorableArray i e -&gt; ShowS
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var">showsPrec</span></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; IStorableArray i e -&gt; ShowS
+</span><a href="#local-6989586621679668256"><span class="hs-identifier hs-var">arr</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679668257"><span class="hs-identifier hs-var">i</span></a></span><span>
+</span><span id="line-37"></span><span>
+</span><span id="line-38"></span><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679668170"><span id="local-6989586621679668171"><span id="local-6989586621679668265"><span id="local-6989586621679668269"><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ix</span></span><span> </span><span class="annot"><a href="#local-6989586621679668170"><span class="hs-identifier hs-type">i</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Show</span></span><span> </span><span class="annot"><a href="#local-6989586621679668170"><span class="hs-identifier hs-type">i</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Show</span></span><span> </span><span class="annot"><a href="#local-6989586621679668171"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Storable</span></span><span> </span><span class="annot"><a href="#local-6989586621679668171"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Show</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668170"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668171"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span></span></span></span></span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-39"></span><span>  </span><span id="local-6989586621679668276"><span class="annot"><span class="annottext">showsPrec :: Int -&gt; IStorableArray i e -&gt; ShowS
+</span><a href="#local-6989586621679668276"><span class="hs-identifier hs-var hs-var hs-var hs-var">showsPrec</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; IStorableArray i e -&gt; ShowS
 forall (a :: * -&gt; * -&gt; *) e i.
 (IArray a e, Ix i, Show i, Show e) =&gt;
 Int -&gt; a i e -&gt; ShowS
-</span><span class="hs-identifier hs-var">showsIArray</span></span></span></span><span>
-</span><span id="line-26"></span><span>
-</span><span id="line-27"></span><span id="local-6989586621679503219"><span id="local-6989586621679503220"><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679503216"><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ix</span></span><span> </span><span class="annot"><a href="#local-6989586621679503220"><span class="hs-identifier hs-type">i</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Eq</span></span><span> </span><span class="annot"><a href="#local-6989586621679503219"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Storable</span></span><span> </span><span class="annot"><a href="#local-6989586621679503219"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Eq</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503220"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679503219"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span></span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-28"></span><span>  </span><span id="local-6989586621679503214"><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503214"><span class="hs-identifier hs-var">a</span></a></span></span><span> </span><span id="local-6989586621679503213"><span class="annot"><span class="annottext">== :: IStorableArray i e -&gt; IStorableArray i e -&gt; Bool
-</span><span class="hs-operator hs-var hs-var hs-var hs-var">==</span></span></span><span> </span><span id="local-6989586621679503212"><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503212"><span class="hs-identifier hs-var">b</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">IStorableArray i e -&gt; (i, i)
+</span><span class="hs-identifier hs-var">showsIArray</span></span><span>
+</span><span id="line-40"></span><span>
+</span><span id="line-41"></span><span class="hs-keyword">instance</span><span> </span><span id="local-6989586621679668179"><span id="local-6989586621679668180"><span id="local-6989586621679668284"><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ix</span></span><span> </span><span class="annot"><a href="#local-6989586621679668179"><span class="hs-identifier hs-type">i</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Eq</span></span><span> </span><span class="annot"><a href="#local-6989586621679668180"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Storable</span></span><span> </span><span class="annot"><a href="#local-6989586621679668180"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Eq</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">IStorableArray</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668179"><span class="hs-identifier hs-type">i</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679668180"><span class="hs-identifier hs-type">e</span></a></span><span class="hs-special">)</span></span></span></span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-42"></span><span>  </span><span id="local-6989586621679668312"><span class="annot"><span class="annottext">IStorableArray i e
+</span><a href="#local-6989586621679668312"><span class="hs-identifier hs-var">a</span></a></span></span><span> </span><span id="local-6989586621679668313"><span class="annot"><span class="annottext">== :: IStorableArray i e -&gt; IStorableArray i e -&gt; Bool
+</span><span class="hs-operator hs-var hs-var hs-var hs-var">==</span></span></span><span> </span><span id="local-6989586621679668314"><span class="annot"><span class="annottext">IStorableArray i e
+</span><a href="#local-6989586621679668314"><span class="hs-identifier hs-var">b</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">IStorableArray i e -&gt; (i, i)
+forall i. Ix i =&gt; IStorableArray i e -&gt; (i, i)
 forall (a :: * -&gt; * -&gt; *) e i.
 (IArray a e, Ix i) =&gt;
 a i e -&gt; (i, i)
 </span><span class="hs-identifier hs-var">bounds</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503214"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">(i, i) -&gt; (i, i) -&gt; Bool
+</span><a href="#local-6989586621679668312"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">(i, i) -&gt; (i, i) -&gt; Bool
 forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 </span><span class="hs-operator hs-var">==</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e -&gt; (i, i)
+forall i. Ix i =&gt; IStorableArray i e -&gt; (i, i)
 forall (a :: * -&gt; * -&gt; *) e i.
 (IArray a e, Ix i) =&gt;
 a i e -&gt; (i, i)
 </span><span class="hs-identifier hs-var">bounds</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503212"><span class="hs-identifier hs-var">b</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; Bool -&gt; Bool
+</span><a href="#local-6989586621679668314"><span class="hs-identifier hs-var">b</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; Bool -&gt; Bool
 </span><span class="hs-operator hs-var">&amp;&amp;</span></span><span>
-</span><span id="line-29"></span><span>    </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Bool -&gt; Bool) -&gt; [Bool] -&gt; Bool
+</span><span id="line-43"></span><span>    </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Bool -&gt; Bool) -&gt; [Bool] -&gt; Bool
 forall (t :: * -&gt; *) a. Foldable t =&gt; (a -&gt; Bool) -&gt; t a -&gt; Bool
 </span><span class="hs-identifier hs-var">all</span></span><span> </span><span class="annot"><span class="annottext">Bool -&gt; Bool
 forall a. a -&gt; a
 </span><span class="hs-identifier hs-var">id</span></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">IStorableArray i e -&gt; Int -&gt; e
+forall i. Ix i =&gt; IStorableArray i e -&gt; Int -&gt; e
 forall (a :: * -&gt; * -&gt; *) e i.
 (IArray a e, Ix i) =&gt;
 a i e -&gt; Int -&gt; e
 </span><span class="hs-identifier hs-var">unsafeAt</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503214"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679503208"><span class="hs-identifier hs-var">i</span></a></span><span> </span><span class="annot"><span class="annottext">e -&gt; e -&gt; Bool
+</span><a href="#local-6989586621679668312"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679668318"><span class="hs-identifier hs-var">i</span></a></span><span> </span><span class="annot"><span class="annottext">e -&gt; e -&gt; Bool
 forall a. Eq a =&gt; a -&gt; a -&gt; Bool
 </span><span class="hs-operator hs-var">==</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e -&gt; Int -&gt; e
+forall i. Ix i =&gt; IStorableArray i e -&gt; Int -&gt; e
 forall (a :: * -&gt; * -&gt; *) e i.
 (IArray a e, Ix i) =&gt;
 a i e -&gt; Int -&gt; e
 </span><span class="hs-identifier hs-var">unsafeAt</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503212"><span class="hs-identifier hs-var">b</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679503208"><span class="hs-identifier hs-var">i</span></a></span><span> </span><span class="hs-glyph">|</span><span> </span><span id="local-6989586621679503208"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679503208"><span class="hs-identifier hs-var">i</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679668314"><span class="hs-identifier hs-var">b</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679668318"><span class="hs-identifier hs-var">i</span></a></span><span> </span><span class="hs-glyph">|</span><span> </span><span id="local-6989586621679668318"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679668318"><span class="hs-identifier hs-var">i</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Int
 </span><span class="hs-number">0</span></span><span> </span><span class="hs-glyph">..</span><span> </span><span class="annot"><span class="annottext">IStorableArray i e -&gt; Int
+forall i. Ix i =&gt; IStorableArray i e -&gt; Int
 forall (a :: * -&gt; * -&gt; *) e i. (IArray a e, Ix i) =&gt; a i e -&gt; Int
 </span><span class="hs-identifier hs-var">numElements</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i e
-</span><a href="#local-6989586621679503214"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Int
+</span><a href="#local-6989586621679668312"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Int
 forall a. Num a =&gt; a -&gt; a -&gt; a
 </span><span class="hs-glyph hs-var">-</span></span><span> </span><span class="annot"><span class="annottext">Int
-</span><span class="hs-number">1</span></span><span class="hs-special">]</span><span class="hs-special">]</span><span class="hs-special">)</span></span></span><span>
-</span><span id="line-30"></span></pre></body></html>
+</span><span class="hs-number">1</span></span><span class="hs-special">]</span><span class="hs-special">]</span><span class="hs-special">)</span><span>
+</span><span id="line-44"></span></pre></body></html>

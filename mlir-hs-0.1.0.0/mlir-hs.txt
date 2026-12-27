@@ -9,9 +9,9 @@
 module MLIR.AST.IStorableArray
 data IStorableArray i e
 unsafeWithIStorableArray :: IStorableArray i e -> (Ptr e -> IO c) -> IO c
+instance (GHC.Ix.Ix i, GHC.Classes.Eq e, Foreign.Storable.Storable e) => GHC.Classes.Eq (MLIR.AST.IStorableArray.IStorableArray i e)
 instance Foreign.Storable.Storable e => Data.Array.Base.IArray MLIR.AST.IStorableArray.IStorableArray e
 instance (GHC.Ix.Ix i, GHC.Show.Show i, GHC.Show.Show e, Foreign.Storable.Storable e) => GHC.Show.Show (MLIR.AST.IStorableArray.IStorableArray i e)
-instance (GHC.Ix.Ix i, GHC.Classes.Eq e, Foreign.Storable.Storable e) => GHC.Classes.Eq (MLIR.AST.IStorableArray.IStorableArray i e)
 
 
 -- | This module defines a set of Haskell types wrapping references to
@@ -39,6 +39,15 @@ class HasContext a
 --   value.
 getContext :: HasContext a => a -> IO Context
 
+-- | Enable or disable multithreading in the <a>Context</a>.
+--   
+--   Multithreaded pass pipelines may invoke Haskell callbacks (for example
+--   external passes) from threads not created by the Haskell runtime. This
+--   is only supported when the program is linked with the threaded runtime
+--   (<tt>-threaded</tt>); otherwise disable multithreading before running
+--   them.
+enableMultithreading :: Context -> Bool -> IO ()
+
 -- | Register all builtin MLIR dialects in the specified <a>Context</a>.
 registerAllDialects :: Context -> IO ()
 
@@ -49,6 +58,22 @@ getNumLoadedDialects :: Context -> IO Int
 -- | A native MLIR type object.
 data Type
 
+-- | Parse a type from its textual form. Returns <a>Nothing</a> on failure.
+parseType :: Context -> ByteString -> IO (Maybe Type)
+
+-- | Show the type using the MLIR printer.
+showType :: Type -> IO ByteString
+
+-- | A native MLIR attribute.
+data Attribute
+
+-- | Parse an attribute from its textual form. Returns <a>Nothing</a> on
+--   failure.
+parseAttribute :: Context -> ByteString -> IO (Maybe Attribute)
+
+-- | Show the attribute using the MLIR printer.
+showAttribute :: Attribute -> IO ByteString
+
 -- | A native MLIR location object.
 data Location
 getFileLineColLocation :: Context -> StringRef -> CUInt -> CUInt -> IO Location
@@ -57,11 +82,20 @@ getNameLocation :: Context -> StringRef -> Location -> IO Location
 -- | Create an unknown source location.
 getUnknownLocation :: Context -> IO Location
 
+-- | Show the location using the MLIR printer.
+showLocation :: Location -> IO ByteString
+
 -- | A native MLIR operation instance.
 data Operation
 
 -- | Retrieve the name of the given operation.
 getOperationName :: Operation -> IO Identifier
+
+-- | Retrieve the name of the given operation as a <a>ByteString</a>.
+getOperationNameString :: Operation -> IO ByteString
+
+-- | Retrieve the location of the given operation.
+getOperationLocation :: Operation -> IO Location
 
 -- | Show the operation using the MLIR printer.
 showOperation :: Operation -> IO ByteString
@@ -71,6 +105,85 @@ showOperationWithLocation :: Operation -> IO ByteString
 
 -- | Check validity of the operation.
 verifyOperation :: Operation -> IO Bool
+
+-- | Returns the operation immediately enclosing the given one, if any.
+getParentOperation :: Operation -> IO (Maybe Operation)
+
+-- | Returns the block containing the operation, if any.
+getOperationBlock :: Operation -> IO (Maybe Block)
+
+-- | Returns the operands of the operation.
+getOperationOperands :: Operation -> IO [Value]
+
+-- | Returns the results of the operation.
+getOperationResults :: Operation -> IO [Value]
+
+-- | Replace the operand at the given position.
+setOperationOperand :: Operation -> Int -> Value -> IO ()
+
+-- | Look up an attribute (inherent or discardable) by name.
+getOperationAttribute :: Operation -> ByteString -> IO (Maybe Attribute)
+
+-- | Set an attribute by name, replacing any existing value.
+setOperationAttribute :: Operation -> ByteString -> Attribute -> IO ()
+
+-- | Remove an attribute by name. Returns <a>False</a> if it was not
+--   present.
+removeOperationAttribute :: Operation -> ByteString -> IO Bool
+
+-- | Create a deep copy of the operation. The copy is not inserted anywhere
+--   and is owned by the caller.
+cloneOperation :: Operation -> IO Operation
+
+-- | Destroy an operation that is not owned by a block.
+destroyOperation :: Operation -> IO ()
+
+-- | Detach the operation from its block. The caller becomes its owner.
+removeOperationFromParent :: Operation -> IO ()
+
+-- | <tt>moveOperationBefore op other</tt> moves <tt>op</tt> right before
+--   <tt>other</tt>, possibly into a different block.
+moveOperationBefore :: Operation -> Operation -> IO ()
+
+-- | <tt>moveOperationAfter op other</tt> moves <tt>op</tt> right after
+--   <tt>other</tt>, possibly into a different block.
+moveOperationAfter :: Operation -> Operation -> IO ()
+
+-- | The order in which <a>walkOperation</a> visits nested operations.
+data WalkOrder
+PreOrder :: WalkOrder
+PostOrder :: WalkOrder
+
+-- | Controls how <a>walkOperation</a> proceeds after visiting an
+--   operation.
+data WalkResult
+
+-- | Continue the walk.
+Advance :: WalkResult
+
+-- | Stop the walk.
+Interrupt :: WalkResult
+
+-- | Do not visit the regions of this operation (pre-order only).
+Skip :: WalkResult
+
+-- | Visit the operation and all operations nested within it. Exceptions
+--   thrown by the callback interrupt the walk and are rethrown afterwards.
+walkOperation :: Operation -> WalkOrder -> (Operation -> IO WalkResult) -> IO ()
+
+-- | A native MLIR value object. Every <a>Value</a> is either a
+--   <a>Block</a> argument or an output from an <a>Operation</a>.
+data Value
+
+-- | Returns the type of the value.
+getValueType :: Value -> IO Type
+
+-- | Show the value using the MLIR printer.
+showValue :: Value -> IO ByteString
+
+-- | <tt>replaceAllUsesOfWith of with</tt> makes every user of <tt>of</tt>
+--   use <tt>with</tt> instead.
+replaceAllUsesOfWith :: Value -> Value -> IO ()
 
 -- | A native MLIR region.
 data Region
@@ -91,6 +204,9 @@ showBlock :: Block -> IO ByteString
 -- | Returns the Operations in a Block.
 getBlockOperations :: Block -> IO [Operation]
 
+-- | Returns the arguments of a block.
+getBlockArguments :: Block -> IO [Value]
+
 -- | A native MLIR module operation. Since every module is an operation, it
 --   can be converted to an <a>Operation</a> using
 --   <a>moduleAsOperation</a>.
@@ -106,7 +222,15 @@ parseModule :: Context -> StringRef -> IO (Maybe Module)
 -- | Destroy all resources associated with a <a>Module</a>.
 destroyModule :: Module -> IO ()
 
--- | Retrieve the block containg all module definitions.
+-- | Run an IO action with a freshly created empty <a>Module</a>,
+--   destroying it afterwards.
+withEmptyModule :: Location -> (Module -> IO a) -> IO a
+
+-- | Parse a <a>Module</a> from a string and destroy it after the action
+--   completes.
+withParsedModule :: Context -> StringRef -> (Maybe Module -> IO a) -> IO a
+
+-- | Retrieve the block containing all module definitions.
 getModuleBody :: Module -> IO Block
 
 -- | Convert a module to an <a>Operation</a>.
@@ -125,6 +249,10 @@ StringRef :: Ptr CChar -> CSize -> StringRef
 --   MLIR sometimes requiring the <a>StringRef</a>s to be null-terminated.
 withStringRef :: ByteString -> (StringRef -> IO a) -> IO a
 
+-- | Copy a <a>StringRef</a> as a <a>ByteString</a>. This is an O(n)
+--   operation.
+peekStringRef :: StringRef -> IO ByteString
+
 -- | A native MLIR identifier. Identifiers are strings interned in the MLIR
 --   context.
 data Identifier
@@ -140,7 +268,7 @@ identifierString :: Identifier -> IO StringRef
 --   are <a>Success</a> and <a>Failure</a>.
 data LogicalResult
 
--- | Indicates a filure of an MLIR operation. Inspect the diagnostics
+-- | Indicates a failure of an MLIR operation. Inspect the diagnostics
 --   output to find the cause of the issue.
 pattern Failure :: LogicalResult
 
@@ -156,21 +284,101 @@ class HasDump a
 
 -- | Display the value in the standard error output.
 dump :: HasDump a => a -> IO ()
-instance MLIR.Native.HasDump MLIR.Native.FFI.Operation
-instance MLIR.Native.HasDump MLIR.Native.FFI.Module
+instance GHC.Classes.Eq MLIR.Native.WalkOrder
+instance GHC.Classes.Eq MLIR.Native.WalkResult
 instance MLIR.Native.HasContext MLIR.Native.FFI.Module
+instance MLIR.Native.HasContext MLIR.Native.FFI.Operation
+instance MLIR.Native.HasDump MLIR.Native.FFI.Module
+instance MLIR.Native.HasDump MLIR.Native.FFI.Operation
+instance GHC.Show.Show MLIR.Native.WalkOrder
+instance GHC.Show.Show MLIR.Native.WalkResult
 
 module MLIR.Native.ExecutionEngine
 createExecutionEngine :: Module -> IO (Maybe ExecutionEngine)
-inline_c_ffi_6989586621679067845 :: Module -> IO ExecutionEngine
+inline_c_ffi_6989586621679103134 :: Module -> IO ExecutionEngine
 destroyExecutionEngine :: ExecutionEngine -> IO ()
-inline_c_ffi_6989586621679067854 :: ExecutionEngine -> IO ()
+inline_c_ffi_6989586621679103146 :: ExecutionEngine -> IO ()
 withExecutionEngine :: Module -> (Maybe ExecutionEngine -> IO a) -> IO a
 data SomeStorable
 SomeStorable :: a -> SomeStorable
-executionEngineInvoke :: forall result. Storable result => ExecutionEngine -> StringRef -> [SomeStorable] -> IO (Maybe result)
-inline_c_ffi_6989586621679067890 :: ExecutionEngine -> Ptr CChar -> CSize -> Ptr (Ptr ()) -> IO LogicalResult
+executionEngineInvoke :: Storable result => ExecutionEngine -> StringRef -> [SomeStorable] -> IO (Maybe result)
+inline_c_ffi_6989586621679103186 :: ExecutionEngine -> Ptr CChar -> CSize -> Ptr (Ptr ()) -> IO LogicalResult
 packStruct64 :: [SomeStorable] -> (Ptr () -> IO a) -> IO a
+
+
+-- | Access to the MLIR diagnostic engine: installing scoped handlers,
+--   inspecting diagnostics, collecting them as Haskell values and emitting
+--   new ones.
+module MLIR.Native.Diagnostics
+
+-- | A native MLIR diagnostic. Only valid within the diagnostic handler
+--   that received it.
+data Diagnostic
+
+-- | The severity of a <a>Diagnostic</a>.
+data Severity
+Error :: Severity
+Warning :: Severity
+Note :: Severity
+Remark :: Severity
+
+-- | Returns the severity of the diagnostic.
+getDiagnosticSeverity :: Diagnostic -> IO Severity
+
+-- | Returns the location the diagnostic is attached to.
+getDiagnosticLocation :: Diagnostic -> IO Location
+
+-- | Returns the notes attached to the diagnostic.
+getDiagnosticNotes :: Diagnostic -> IO [Diagnostic]
+
+-- | Render the diagnostic message (without location or notes).
+showDiagnostic :: Diagnostic -> IO ByteString
+
+-- | A diagnostic handler. Returning <a>Success</a> marks the diagnostic as
+--   handled; returning <a>Failure</a> passes it on to the previously
+--   installed handler. The <a>Diagnostic</a> must not be used after the
+--   handler returns.
+type DiagnosticHandler = Diagnostic -> IO LogicalResult
+
+-- | Run an action with a diagnostic handler attached to the context.
+--   Handlers attached later take precedence. If the handler throws, the
+--   diagnostic is treated as unhandled and the exception is rethrown once
+--   the action completes.
+withDiagnosticHandler :: Context -> DiagnosticHandler -> IO a -> IO a
+
+-- | A Haskell copy of a <a>Diagnostic</a> that remains valid after its
+--   handler returns.
+data DiagnosticInfo
+DiagnosticInfo :: Severity -> ByteString -> ByteString -> [DiagnosticInfo] -> DiagnosticInfo
+[diagSeverity] :: DiagnosticInfo -> Severity
+
+-- | The location, as printed by MLIR.
+[diagLocation] :: DiagnosticInfo -> ByteString
+[diagMessage] :: DiagnosticInfo -> ByteString
+[diagNotes] :: DiagnosticInfo -> [DiagnosticInfo]
+
+-- | Copy the contents of a <a>Diagnostic</a>.
+toDiagnosticInfo :: Diagnostic -> IO DiagnosticInfo
+
+-- | Run an action, capturing (and suppressing) every diagnostic emitted in
+--   the context while it runs. Diagnostics are returned in emission order.
+collectDiagnostics :: Context -> IO a -> IO (a, [DiagnosticInfo])
+
+-- | Emit an error diagnostic at the given location.
+emitError :: Location -> ByteString -> IO ()
+
+-- | Emit a warning diagnostic at the given location.
+emitWarning :: Location -> ByteString -> IO ()
+
+-- | Emit a remark diagnostic at the given location.
+emitRemark :: Location -> ByteString -> IO ()
+instance GHC.Enum.Bounded MLIR.Native.Diagnostics.Severity
+instance GHC.Enum.Enum MLIR.Native.Diagnostics.Severity
+instance GHC.Classes.Eq MLIR.Native.Diagnostics.DiagnosticInfo
+instance GHC.Classes.Eq MLIR.Native.Diagnostics.Severity
+instance GHC.Classes.Ord MLIR.Native.Diagnostics.Severity
+instance GHC.Show.Show MLIR.Native.Diagnostics.DiagnosticInfo
+instance GHC.Show.Show MLIR.Native.Diagnostics.Severity
 
 module MLIR.AST.Serialize
 type ValueMapping = Map Name Value
@@ -197,19 +405,19 @@ Map :: Int -> Int -> [Expr] -> Map
 [mapDimensionCount] :: Map -> Int
 [mapSymbolCount] :: Map -> Int
 [mapExprs] :: Map -> [Expr]
-inline_c_ffi_6989586621679073547 :: Context -> CIntPtr -> IO AffineExpr
-inline_c_ffi_6989586621679073559 :: Context -> CIntPtr -> IO AffineExpr
-inline_c_ffi_6989586621679073571 :: Context -> Int64 -> IO AffineExpr
-inline_c_ffi_6989586621679073585 :: AffineExpr -> AffineExpr -> IO AffineExpr
-inline_c_ffi_6989586621679073599 :: AffineExpr -> AffineExpr -> IO AffineExpr
-inline_c_ffi_6989586621679073613 :: AffineExpr -> AffineExpr -> IO AffineExpr
-inline_c_ffi_6989586621679073627 :: AffineExpr -> AffineExpr -> IO AffineExpr
-inline_c_ffi_6989586621679073641 :: AffineExpr -> AffineExpr -> IO AffineExpr
-inline_c_ffi_6989586621679073532 :: Context -> CIntPtr -> CIntPtr -> CIntPtr -> Ptr AffineExpr -> IO AffineMap
+inline_c_ffi_6989586621679117699 :: Context -> CIntPtr -> IO AffineExpr
+inline_c_ffi_6989586621679117714 :: Context -> CIntPtr -> IO AffineExpr
+inline_c_ffi_6989586621679117729 :: Context -> Int64 -> IO AffineExpr
+inline_c_ffi_6989586621679117746 :: AffineExpr -> AffineExpr -> IO AffineExpr
+inline_c_ffi_6989586621679117763 :: AffineExpr -> AffineExpr -> IO AffineExpr
+inline_c_ffi_6989586621679117780 :: AffineExpr -> AffineExpr -> IO AffineExpr
+inline_c_ffi_6989586621679117797 :: AffineExpr -> AffineExpr -> IO AffineExpr
+inline_c_ffi_6989586621679117814 :: AffineExpr -> AffineExpr -> IO AffineExpr
+inline_c_ffi_6989586621679117681 :: Context -> CIntPtr -> CIntPtr -> CIntPtr -> Ptr AffineExpr -> IO AffineMap
 instance GHC.Classes.Eq MLIR.AST.Dialect.Affine.Expr
 instance GHC.Classes.Eq MLIR.AST.Dialect.Affine.Map
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.Affine.Map MLIR.Native.FFI.AffineMap
 instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.Affine.Expr MLIR.Native.FFI.AffineExpr
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.Affine.Map MLIR.Native.FFI.AffineMap
 
 module MLIR.AST
 type Name = ByteString
@@ -320,74 +528,75 @@ namedAttribute :: Name -> Attribute -> NamedAttributes
 pattern ModuleOp :: Block -> Operation
 pattern FuncAttrs :: Name -> Type -> Map Name Attribute
 pattern FuncOp :: Location -> Name -> Type -> Region -> Operation
-inline_c_ffi_6989586621679084158 :: IO Attribute
-inline_c_ffi_6989586621679084176 :: Context -> CIntPtr -> Ptr Location -> Attribute -> IO Location
-inline_c_ffi_6989586621679083910 :: Context -> IO Type
-inline_c_ffi_6989586621679083918 :: Context -> IO Type
-inline_c_ffi_6989586621679083926 :: Context -> IO Type
-inline_c_ffi_6989586621679083934 :: Context -> IO Type
-inline_c_ffi_6989586621679083944 :: Type -> IO Type
-inline_c_ffi_6989586621679083966 :: Context -> CIntPtr -> Ptr Type -> CIntPtr -> Ptr Type -> IO Type
-inline_c_ffi_6989586621679083974 :: Context -> IO Type
-inline_c_ffi_6989586621679083987 :: Context -> CUInt -> IO Type
-inline_c_ffi_6989586621679083997 :: Context -> CUInt -> IO Type
-inline_c_ffi_6989586621679084007 :: Context -> CUInt -> IO Type
-inline_c_ffi_6989586621679084052 :: Type -> CIntPtr -> Ptr Int64 -> Attribute -> Attribute -> IO Type
-inline_c_ffi_6989586621679084060 :: Context -> IO Type
-inline_c_ffi_6989586621679084083 :: CIntPtr -> Ptr Int64 -> Type -> Attribute -> IO Type
-inline_c_ffi_6989586621679084098 :: Context -> CIntPtr -> Ptr Type -> IO Type
-inline_c_ffi_6989586621679084112 :: Type -> Attribute -> IO Type
-inline_c_ffi_6989586621679084122 :: Type -> IO Type
-inline_c_ffi_6989586621679084140 :: CIntPtr -> Ptr Int64 -> Type -> IO Type
-inline_c_ffi_6989586621679083897 :: IO Region
-inline_c_ffi_6989586621679083871 :: Region -> Block -> IO ()
-inline_c_ffi_6989586621679083891 :: CIntPtr -> Ptr Type -> Ptr Location -> IO Block
-inline_c_ffi_6989586621679083800 :: Block -> Operation -> IO ()
-inline_c_ffi_6989586621679083810 :: Block -> IO CIntPtr
-inline_c_ffi_6989586621679083824 :: CIntPtr -> Ptr Value -> Block -> IO ()
-inline_c_ffi_6989586621679083833 :: Operation -> IO CIntPtr
-inline_c_ffi_6989586621679083847 :: CIntPtr -> Ptr Value -> Operation -> IO ()
-inline_c_ffi_6989586621679083457 :: Context -> CIntPtr -> Ptr Attribute -> IO Attribute
-inline_c_ffi_6989586621679083472 :: Context -> CIntPtr -> Ptr NamedAttribute -> IO Attribute
-inline_c_ffi_6989586621679083489 :: Context -> Type -> CDouble -> IO Attribute
-inline_c_ffi_6989586621679083503 :: Type -> Int64 -> IO Attribute
-inline_c_ffi_6989586621679083515 :: Context -> CInt -> IO Attribute
-inline_c_ffi_6989586621679083530 :: Context -> Ptr CChar -> CSize -> IO Attribute
-inline_c_ffi_6989586621679083545 :: Context -> Ptr CChar -> CSize -> IO Attribute
-inline_c_ffi_6989586621679083555 :: Type -> IO Attribute
-inline_c_ffi_6989586621679083565 :: AffineMap -> IO Attribute
-inline_c_ffi_6989586621679083573 :: Context -> IO Attribute
-inline_c_ffi_6989586621679083589 :: Context -> CIntPtr -> Ptr Int8 -> IO Attribute
-inline_c_ffi_6989586621679083604 :: Context -> CIntPtr -> Ptr Int32 -> IO Attribute
-inline_c_ffi_6989586621679083619 :: Context -> CIntPtr -> Ptr Int64 -> IO Attribute
-inline_c_ffi_6989586621679083635 :: Context -> CIntPtr -> Ptr CFloat -> IO Attribute
-inline_c_ffi_6989586621679083651 :: Context -> CIntPtr -> Ptr CDouble -> IO Attribute
-inline_c_ffi_6989586621679083669 :: Type -> CIntPtr -> Ptr Word8 -> IO Attribute
-inline_c_ffi_6989586621679083684 :: Type -> CIntPtr -> Ptr Int8 -> IO Attribute
-inline_c_ffi_6989586621679083699 :: Type -> CIntPtr -> Ptr Word32 -> IO Attribute
-inline_c_ffi_6989586621679083714 :: Type -> CIntPtr -> Ptr Int32 -> IO Attribute
-inline_c_ffi_6989586621679083729 :: Type -> CIntPtr -> Ptr Word64 -> IO Attribute
-inline_c_ffi_6989586621679083744 :: Type -> CIntPtr -> Ptr Int64 -> IO Attribute
-inline_c_ffi_6989586621679083760 :: Type -> CIntPtr -> Ptr CFloat -> IO Attribute
-inline_c_ffi_6989586621679083776 :: Type -> CIntPtr -> Ptr CDouble -> IO Attribute
-inline_c_ffi_6989586621679083437 :: Ptr CChar -> CSize -> Location -> CBool -> CIntPtr -> Ptr Type -> CIntPtr -> Ptr Value -> CIntPtr -> Ptr Region -> CIntPtr -> Ptr Block -> CIntPtr -> Ptr NamedAttribute -> IO Operation
+inline_c_ffi_6989586621679129277 :: IO Attribute
+inline_c_ffi_6989586621679129298 :: Context -> CIntPtr -> Ptr Location -> Attribute -> IO Location
+inline_c_ffi_6989586621679128995 :: Context -> IO Type
+inline_c_ffi_6989586621679129006 :: Context -> IO Type
+inline_c_ffi_6989586621679129017 :: Context -> IO Type
+inline_c_ffi_6989586621679129028 :: Context -> IO Type
+inline_c_ffi_6989586621679129041 :: Type -> IO Type
+inline_c_ffi_6989586621679129066 :: Context -> CIntPtr -> Ptr Type -> CIntPtr -> Ptr Type -> IO Type
+inline_c_ffi_6989586621679129077 :: Context -> IO Type
+inline_c_ffi_6989586621679129093 :: Context -> CUInt -> IO Type
+inline_c_ffi_6989586621679129106 :: Context -> CUInt -> IO Type
+inline_c_ffi_6989586621679129119 :: Context -> CUInt -> IO Type
+inline_c_ffi_6989586621679129150 :: Type -> CIntPtr -> Ptr Int64 -> Attribute -> Attribute -> IO Type
+inline_c_ffi_6989586621679129161 :: Context -> IO Type
+inline_c_ffi_6989586621679129187 :: CIntPtr -> Ptr Int64 -> Type -> Attribute -> IO Type
+inline_c_ffi_6989586621679129205 :: Context -> CIntPtr -> Ptr Type -> IO Type
+inline_c_ffi_6989586621679129222 :: Type -> Attribute -> IO Type
+inline_c_ffi_6989586621679129235 :: Type -> IO Type
+inline_c_ffi_6989586621679129256 :: CIntPtr -> Ptr Int64 -> Type -> IO Type
+inline_c_ffi_6989586621679128975 :: IO Region
+inline_c_ffi_6989586621679128941 :: Region -> Block -> IO ()
+inline_c_ffi_6989586621679128966 :: CIntPtr -> Ptr Type -> Ptr Location -> IO Block
+inline_c_ffi_6989586621679128848 :: Block -> Operation -> IO ()
+inline_c_ffi_6989586621679128861 :: Block -> IO CIntPtr
+inline_c_ffi_6989586621679128878 :: CIntPtr -> Ptr Value -> Block -> IO ()
+inline_c_ffi_6989586621679128891 :: Operation -> IO CIntPtr
+inline_c_ffi_6989586621679128908 :: CIntPtr -> Ptr Value -> Operation -> IO ()
+inline_c_ffi_6989586621679128432 :: Context -> CIntPtr -> Ptr Attribute -> IO Attribute
+inline_c_ffi_6989586621679128450 :: Context -> CIntPtr -> Ptr NamedAttribute -> IO Attribute
+inline_c_ffi_6989586621679128470 :: Context -> Type -> CDouble -> IO Attribute
+inline_c_ffi_6989586621679128487 :: Type -> Int64 -> IO Attribute
+inline_c_ffi_6989586621679128502 :: Context -> CInt -> IO Attribute
+inline_c_ffi_6989586621679128521 :: Context -> Ptr CChar -> CSize -> IO Attribute
+inline_c_ffi_6989586621679128539 :: Context -> Ptr CChar -> CSize -> IO Attribute
+inline_c_ffi_6989586621679128552 :: Type -> IO Attribute
+inline_c_ffi_6989586621679128565 :: AffineMap -> IO Attribute
+inline_c_ffi_6989586621679128576 :: Context -> IO Attribute
+inline_c_ffi_6989586621679128598 :: Context -> CIntPtr -> Ptr Int8 -> IO Attribute
+inline_c_ffi_6989586621679128616 :: Context -> CIntPtr -> Ptr Int32 -> IO Attribute
+inline_c_ffi_6989586621679128634 :: Context -> CIntPtr -> Ptr Int64 -> IO Attribute
+inline_c_ffi_6989586621679128653 :: Context -> CIntPtr -> Ptr CFloat -> IO Attribute
+inline_c_ffi_6989586621679128672 :: Context -> CIntPtr -> Ptr CDouble -> IO Attribute
+inline_c_ffi_6989586621679128693 :: Type -> CIntPtr -> Ptr Word8 -> IO Attribute
+inline_c_ffi_6989586621679128711 :: Type -> CIntPtr -> Ptr Int8 -> IO Attribute
+inline_c_ffi_6989586621679128729 :: Type -> CIntPtr -> Ptr Word32 -> IO Attribute
+inline_c_ffi_6989586621679128747 :: Type -> CIntPtr -> Ptr Int32 -> IO Attribute
+inline_c_ffi_6989586621679128765 :: Type -> CIntPtr -> Ptr Word64 -> IO Attribute
+inline_c_ffi_6989586621679128783 :: Type -> CIntPtr -> Ptr Int64 -> IO Attribute
+inline_c_ffi_6989586621679128802 :: Type -> CIntPtr -> Ptr CFloat -> IO Attribute
+inline_c_ffi_6989586621679128821 :: Type -> CIntPtr -> Ptr CDouble -> IO Attribute
+inline_c_ffi_6989586621679128409 :: Ptr CChar -> CSize -> Location -> CBool -> CIntPtr -> Ptr Type -> CIntPtr -> Ptr Value -> CIntPtr -> Ptr Region -> CIntPtr -> Ptr Block -> CIntPtr -> Ptr NamedAttribute -> IO Operation
+lookupOrError :: String -> Name -> Map Name a -> a
 packNamedAttrs :: Context -> ValueAndBlockMapping -> Map Name Attribute -> ContT r IO (CIntPtr, Ptr NamedAttribute)
-inline_c_ffi_6989586621679084192 :: IO CSize
-inline_c_ffi_6989586621679084199 :: IO CSize
-inline_c_ffi_6989586621679084221 :: Ptr NamedAttribute -> CInt -> Identifier -> Attribute -> IO ()
+inline_c_ffi_6989586621679129324 :: IO CSize
+inline_c_ffi_6989586621679129334 :: IO CSize
+inline_c_ffi_6989586621679129366 :: Ptr NamedAttribute -> CInt -> Identifier -> Attribute -> IO ()
 pattern CTrue :: CBool
 pattern CFalse :: CBool
-notImplemented :: forall a. a
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Location MLIR.Native.FFI.Location
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Type MLIR.Native.FFI.Type
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Region MLIR.Native.FFI.Region
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Block MLIR.Native.FFI.Block
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Attribute MLIR.Native.FFI.Attribute
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Operation MLIR.Native.FFI.Operation
-instance GHC.Classes.Eq MLIR.AST.Signedness
-instance GHC.Classes.Eq MLIR.AST.Type
+notImplemented :: a
 instance GHC.Classes.Eq MLIR.AST.Attribute
 instance GHC.Classes.Eq MLIR.AST.DenseElements
+instance GHC.Classes.Eq MLIR.AST.Signedness
+instance GHC.Classes.Eq MLIR.AST.Type
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Operation MLIR.Native.FFI.Operation
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Attribute MLIR.Native.FFI.Attribute
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Block MLIR.Native.FFI.Block
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Location MLIR.Native.FFI.Location
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Region MLIR.Native.FFI.Region
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Type MLIR.Native.FFI.Type
 
 module MLIR.AST.PatternUtil
 pattern I32ArrayAttr :: [Int] -> Attribute
@@ -395,9 +604,9 @@ pattern I64ArrayAttr :: [Int] -> Attribute
 pattern AffineMapArrayAttr :: [Map] -> Attribute
 data DummyIx
 instance GHC.Classes.Eq MLIR.AST.PatternUtil.DummyIx
+instance GHC.Ix.Ix MLIR.AST.PatternUtil.DummyIx
 instance GHC.Classes.Ord MLIR.AST.PatternUtil.DummyIx
 instance GHC.Show.Show MLIR.AST.PatternUtil.DummyIx
-instance GHC.Ix.Ix MLIR.AST.PatternUtil.DummyIx
 
 module MLIR.AST.Dialect.MemRef
 pattern Load :: Type -> Name -> [Name] -> Operation
@@ -412,9 +621,9 @@ operands :: [Value] -> [Name]
 newtype NameSupply
 NameSupply :: Int -> NameSupply
 [nextName] :: NameSupply -> Int
-newtype NameSupplyT m a
-NameSupplyT :: StateT NameSupply m a -> NameSupplyT m a
-class Monad m => MonadNameSupply m
+newtype NameSupplyT (m :: Type -> Type) a
+NameSupplyT :: StateT NameSupply m a -> NameSupplyT (m :: Type -> Type) a
+class Monad m => MonadNameSupply (m :: Type -> Type)
 freshName :: MonadNameSupply m => m Name
 evalNameSupplyT :: Monad m => NameSupplyT m a -> m a
 freshValue :: MonadNameSupply m => Type -> m Value
@@ -424,11 +633,11 @@ BlockBindings :: SnocList Binding -> SnocList Value -> Location -> BlockBindings
 [blockBindings] :: BlockBindings -> SnocList Binding
 [blockArguments] :: BlockBindings -> SnocList Value
 [blockDefaultLocation] :: BlockBindings -> Location
-newtype BlockBuilderT m a
-BlockBuilderT :: StateT BlockBindings m a -> BlockBuilderT m a
-class Monad m => MonadBlockDecl m
+newtype BlockBuilderT (m :: Type -> Type) a
+BlockBuilderT :: StateT BlockBindings m a -> BlockBuilderT (m :: Type -> Type) a
+class Monad m => MonadBlockDecl (m :: Type -> Type)
 emitOp_ :: MonadBlockDecl m => Operation -> m ()
-class MonadBlockDecl m => MonadBlockBuilder m
+class MonadBlockDecl m => MonadBlockBuilder (m :: Type -> Type)
 emitOp :: MonadBlockBuilder m => Operation -> m [Value]
 blockArgument :: MonadBlockBuilder m => Type -> m Value
 setDefaultLocation :: MonadBlockBuilder m => Location -> m ()
@@ -437,18 +646,20 @@ EndOfBlock :: EndOfBlock
 terminateBlock :: Monad m => m EndOfBlock
 noTerminator :: Monad m => m EndOfBlock
 runBlockBuilder :: Monad m => BlockBuilderT m a -> m (a, ([Value], [Binding]))
+applyDefaultLocation :: Location -> Operation -> Operation
 data RegionBuilderState
 RegionBuilderState :: SnocList Block -> Int -> RegionBuilderState
 [blocks] :: RegionBuilderState -> SnocList Block
 [nextBlockId] :: RegionBuilderState -> Int
-newtype RegionBuilderT m a
-RegionBuilderT :: StateT RegionBuilderState m a -> RegionBuilderT m a
+newtype RegionBuilderT (m :: Type -> Type) a
+RegionBuilderT :: StateT RegionBuilderState m a -> RegionBuilderT (m :: Type -> Type) a
 type BlockName = Name
-class Monad m => MonadRegionBuilder m
+class Monad m => MonadRegionBuilder (m :: Type -> Type)
 appendBlock :: MonadRegionBuilder m => BlockBuilderT m EndOfBlock -> m BlockName
 endOfRegion :: Monad m => m ()
 buildRegion :: Monad m => RegionBuilderT m () -> m Region
-buildBlock :: Monad m => BlockBuilderT m EndOfBlock -> RegionBuilderT m BlockName
+buildBlock :: forall (m :: Type -> Type). Monad m => BlockBuilderT m EndOfBlock -> RegionBuilderT m BlockName
+registerBlock :: forall (m :: Type -> Type). Monad m => [Value] -> [Binding] -> RegionBuilderT m BlockName
 soleBlock :: Monad m => BlockBuilderT m EndOfBlock -> m Block
 buildModule :: Monad m => BlockBuilderT m () -> m Operation
 declareFunction :: MonadBlockDecl m => Name -> Type -> m ()
@@ -458,42 +669,46 @@ newtype SnocList a
 SnocList :: [a] -> SnocList a
 (.:.) :: SnocList a -> a -> SnocList a
 unsnocList :: SnocList a -> [a]
-instance Control.Monad.Writer.Class.MonadWriter w m => Control.Monad.Writer.Class.MonadWriter w (MLIR.AST.Builder.NameSupplyT m)
-instance Control.Monad.Reader.Class.MonadReader r m => Control.Monad.Reader.Class.MonadReader r (MLIR.AST.Builder.NameSupplyT m)
-instance Control.Monad.Fix.MonadFix m => Control.Monad.Fix.MonadFix (MLIR.AST.Builder.NameSupplyT m)
-instance Control.Monad.Trans.Class.MonadTrans MLIR.AST.Builder.NameSupplyT
-instance GHC.Base.Monad m => GHC.Base.Monad (MLIR.AST.Builder.NameSupplyT m)
-instance GHC.Base.Monad m => GHC.Base.Applicative (MLIR.AST.Builder.NameSupplyT m)
-instance GHC.Base.Functor m => GHC.Base.Functor (MLIR.AST.Builder.NameSupplyT m)
-instance Control.Monad.Writer.Class.MonadWriter w m => Control.Monad.Writer.Class.MonadWriter w (MLIR.AST.Builder.RegionBuilderT m)
-instance Control.Monad.Reader.Class.MonadReader r m => Control.Monad.Reader.Class.MonadReader r (MLIR.AST.Builder.RegionBuilderT m)
-instance Control.Monad.Fix.MonadFix m => Control.Monad.Fix.MonadFix (MLIR.AST.Builder.RegionBuilderT m)
-instance Control.Monad.Trans.Class.MonadTrans MLIR.AST.Builder.RegionBuilderT
-instance GHC.Base.Monad m => GHC.Base.Monad (MLIR.AST.Builder.RegionBuilderT m)
-instance GHC.Base.Monad m => GHC.Base.Applicative (MLIR.AST.Builder.RegionBuilderT m)
-instance GHC.Base.Functor m => GHC.Base.Functor (MLIR.AST.Builder.RegionBuilderT m)
-instance Control.Monad.Writer.Class.MonadWriter w m => Control.Monad.Writer.Class.MonadWriter w (MLIR.AST.Builder.BlockBuilderT m)
-instance Control.Monad.Reader.Class.MonadReader r m => Control.Monad.Reader.Class.MonadReader r (MLIR.AST.Builder.BlockBuilderT m)
-instance Control.Monad.Fix.MonadFix m => Control.Monad.Fix.MonadFix (MLIR.AST.Builder.BlockBuilderT m)
-instance Control.Monad.Trans.Class.MonadTrans MLIR.AST.Builder.BlockBuilderT
-instance GHC.Base.Monad m => GHC.Base.Monad (MLIR.AST.Builder.BlockBuilderT m)
 instance GHC.Base.Monad m => GHC.Base.Applicative (MLIR.AST.Builder.BlockBuilderT m)
+instance GHC.Base.Monad m => GHC.Base.Applicative (MLIR.AST.Builder.NameSupplyT m)
+instance GHC.Base.Monad m => GHC.Base.Applicative (MLIR.AST.Builder.RegionBuilderT m)
 instance GHC.Base.Functor m => GHC.Base.Functor (MLIR.AST.Builder.BlockBuilderT m)
-instance Control.Monad.State.Class.MonadState s m => Control.Monad.State.Class.MonadState s (MLIR.AST.Builder.BlockBuilderT m)
-instance GHC.Base.Monad m => MLIR.AST.Builder.MonadBlockDecl (MLIR.AST.Builder.BlockBuilderT m)
+instance GHC.Base.Functor m => GHC.Base.Functor (MLIR.AST.Builder.NameSupplyT m)
+instance GHC.Base.Functor m => GHC.Base.Functor (MLIR.AST.Builder.RegionBuilderT m)
 instance MLIR.AST.Builder.MonadNameSupply m => MLIR.AST.Builder.MonadBlockBuilder (MLIR.AST.Builder.BlockBuilderT m)
-instance GHC.Base.Semigroup MLIR.AST.Builder.BlockBindings
-instance GHC.Base.Monoid MLIR.AST.Builder.BlockBindings
-instance Control.Monad.State.Class.MonadState s m => Control.Monad.State.Class.MonadState s (MLIR.AST.Builder.RegionBuilderT m)
-instance GHC.Base.Semigroup (MLIR.AST.Builder.SnocList a)
-instance GHC.Base.Monoid (MLIR.AST.Builder.SnocList a)
-instance MLIR.AST.Builder.MonadNameSupply m => MLIR.AST.Builder.MonadNameSupply (Control.Monad.Trans.Reader.ReaderT r m)
+instance GHC.Base.Monad m => MLIR.AST.Builder.MonadBlockDecl (MLIR.AST.Builder.BlockBuilderT m)
+instance Control.Monad.Fix.MonadFix m => Control.Monad.Fix.MonadFix (MLIR.AST.Builder.BlockBuilderT m)
+instance Control.Monad.Fix.MonadFix m => Control.Monad.Fix.MonadFix (MLIR.AST.Builder.NameSupplyT m)
+instance Control.Monad.Fix.MonadFix m => Control.Monad.Fix.MonadFix (MLIR.AST.Builder.RegionBuilderT m)
+instance Control.Monad.IO.Class.MonadIO m => Control.Monad.IO.Class.MonadIO (MLIR.AST.Builder.BlockBuilderT m)
+instance Control.Monad.IO.Class.MonadIO m => Control.Monad.IO.Class.MonadIO (MLIR.AST.Builder.NameSupplyT m)
+instance Control.Monad.IO.Class.MonadIO m => Control.Monad.IO.Class.MonadIO (MLIR.AST.Builder.RegionBuilderT m)
 instance GHC.Base.Monad m => MLIR.AST.Builder.MonadNameSupply (MLIR.AST.Builder.NameSupplyT m)
+instance MLIR.AST.Builder.MonadNameSupply m => MLIR.AST.Builder.MonadNameSupply (Control.Monad.Trans.Reader.ReaderT r m)
+instance Control.Monad.Reader.Class.MonadReader r m => Control.Monad.Reader.Class.MonadReader r (MLIR.AST.Builder.BlockBuilderT m)
+instance Control.Monad.Reader.Class.MonadReader r m => Control.Monad.Reader.Class.MonadReader r (MLIR.AST.Builder.NameSupplyT m)
+instance Control.Monad.Reader.Class.MonadReader r m => Control.Monad.Reader.Class.MonadReader r (MLIR.AST.Builder.RegionBuilderT m)
+instance GHC.Base.Monad m => MLIR.AST.Builder.MonadRegionBuilder (MLIR.AST.Builder.RegionBuilderT m)
+instance GHC.Base.Monad m => GHC.Base.Monad (MLIR.AST.Builder.BlockBuilderT m)
+instance GHC.Base.Monad m => GHC.Base.Monad (MLIR.AST.Builder.NameSupplyT m)
+instance GHC.Base.Monad m => GHC.Base.Monad (MLIR.AST.Builder.RegionBuilderT m)
+instance Control.Monad.State.Class.MonadState s m => Control.Monad.State.Class.MonadState s (MLIR.AST.Builder.BlockBuilderT m)
 instance Control.Monad.State.Class.MonadState s m => Control.Monad.State.Class.MonadState s (MLIR.AST.Builder.NameSupplyT m)
+instance Control.Monad.State.Class.MonadState s m => Control.Monad.State.Class.MonadState s (MLIR.AST.Builder.RegionBuilderT m)
+instance Control.Monad.Trans.Class.MonadTrans MLIR.AST.Builder.BlockBuilderT
+instance Control.Monad.Trans.Class.MonadTrans MLIR.AST.Builder.NameSupplyT
+instance Control.Monad.Trans.Class.MonadTrans MLIR.AST.Builder.RegionBuilderT
+instance Control.Monad.Writer.Class.MonadWriter w m => Control.Monad.Writer.Class.MonadWriter w (MLIR.AST.Builder.BlockBuilderT m)
+instance Control.Monad.Writer.Class.MonadWriter w m => Control.Monad.Writer.Class.MonadWriter w (MLIR.AST.Builder.NameSupplyT m)
+instance Control.Monad.Writer.Class.MonadWriter w m => Control.Monad.Writer.Class.MonadWriter w (MLIR.AST.Builder.RegionBuilderT m)
+instance GHC.Base.Monoid MLIR.AST.Builder.BlockBindings
+instance GHC.Base.Monoid (MLIR.AST.Builder.SnocList a)
+instance GHC.Base.Semigroup MLIR.AST.Builder.BlockBindings
+instance GHC.Base.Semigroup (MLIR.AST.Builder.SnocList a)
 
 module MLIR.AST.Rewrite
-type RewriteBuilderT m = BlockBuilderT (RewriteT m)
-type OpRewriteM m = Operation -> RewriteBuilderT m RewriteResult
+type RewriteBuilderT (m :: Type -> Type) = BlockBuilderT RewriteT m
+type OpRewriteM (m :: Type -> Type) = Operation -> RewriteBuilderT m RewriteResult
 type OpRewrite = OpRewriteM Identity
 data RewriteResult
 Replace :: [Value] -> RewriteResult
@@ -503,885 +718,820 @@ pattern ReplaceOne :: Value -> RewriteResult
 applyClosedOpRewrite :: OpRewrite -> Operation -> Operation
 applyClosedOpRewriteT :: MonadFix m => OpRewriteM m -> Operation -> m Operation
 
-module MLIR.AST.Dialect.X86Vector
+module MLIR.AST.Dialect.X86
 
--- | A pattern for <tt>x86vector.avx512.dot</tt>.
-pattern DotBF16 :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx10.dot.i8</tt>.
+pattern AVX10DotInt8 :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.dot</tt>.
-avx512_dot :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx10.dot.i8</tt>.
+avx10_dot_i8 :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.intr.dpbf16ps.128</tt>.
-pattern DotBF16Ps128Intr :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx.bcst_to_f32.packed</tt>.
+pattern BcstToPackedF32 :: Location -> Type -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.intr.dpbf16ps.128</tt>.
-avx512_intr_dpbf16ps_128 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx.bcst_to_f32.packed</tt>.
+avx_bcst_to_f32_packed :: MonadBlockBuilder m => Type -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.intr.dpbf16ps.256</tt>.
-pattern DotBF16Ps256Intr :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.ace.block_scale_init</tt>.
+pattern BlockScaleInit :: Location -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.intr.dpbf16ps.256</tt>.
-avx512_intr_dpbf16ps_256 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.ace.block_scale_init</tt>.
+ace_block_scale_init :: MonadBlockBuilder m => m ()
 
--- | A pattern for <tt>x86vector.avx512.intr.dpbf16ps.512</tt>.
-pattern DotBF16Ps512Intr :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx.cvt.packed.even.indexed_to_f32</tt>.
+pattern CvtPackedEvenIndexedToF32 :: Location -> Type -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.intr.dpbf16ps.512</tt>.
-avx512_intr_dpbf16ps_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx.cvt.packed.even.indexed_to_f32</tt>.
+avx_cvt_packed_even_indexed_to_f32 :: MonadBlockBuilder m => Type -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx.intr.dp.ps.256</tt>.
-pattern DotIntr :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx512.cvt.packed.f32_to_bf16</tt>.
+pattern CvtPackedF32ToBF16 :: Location -> Type -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx.intr.dp.ps.256</tt>.
-avx_intr_dp_ps_256 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx512.cvt.packed.f32_to_bf16</tt>.
+avx512_cvt_packed_f32_to_bf16 :: MonadBlockBuilder m => Type -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx.intr.dot</tt>.
-pattern Dot :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx.cvt.packed.odd.indexed_to_f32</tt>.
+pattern CvtPackedOddIndexedToF32 :: Location -> Type -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx.intr.dot</tt>.
-avx_intr_dot :: () => MonadBlockBuilder m => Value -> Value -> m Value
+-- | A builder for <tt>x86.avx.cvt.packed.odd.indexed_to_f32</tt>.
+avx_cvt_packed_odd_indexed_to_f32 :: MonadBlockBuilder m => Type -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.intr.mask.compress</tt>.
-pattern MaskCompressIntr :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx512.dot</tt>.
+pattern DotBF16 :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.intr.mask.compress</tt>.
-avx512_intr_mask_compress :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx512.dot</tt>.
+avx512_dot :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.mask.compress</tt>.
-avx512_mask_compress :: () => MonadBlockBuilder m => Type -> Value -> Value -> Maybe Value -> m Value
+-- | A pattern for <tt>x86.avx.dot.i8</tt>.
+pattern DotInt8 :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx512.mask.rndscale</tt>.
-pattern MaskRndScale :: () => () => Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.avx.dot.i8</tt>.
+avx_dot_i8 :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.mask.rndscale</tt>.
-avx512_mask_rndscale :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
+-- | A pattern for <tt>x86.avx.intr.dot</tt>.
+pattern Dot :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx512.intr.mask.rndscale.pd.512</tt>.
-pattern MaskRndScalePDIntr :: () => () => Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.avx.intr.dot</tt>.
+avx_intr_dot :: MonadBlockBuilder m => Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.intr.mask.rndscale.pd.512</tt>.
-avx512_intr_mask_rndscale_pd_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx512.mask.compress</tt>.
+avx512_mask_compress :: MonadBlockBuilder m => Type -> Value -> Value -> Maybe Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.intr.mask.rndscale.ps.512</tt>.
-pattern MaskRndScalePSIntr :: () => () => Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx512.mask.rndscale</tt>.
+pattern MaskRndScale :: Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.intr.mask.rndscale.ps.512</tt>.
-avx512_intr_mask_rndscale_ps_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx512.mask.rndscale</tt>.
+avx512_mask_rndscale :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.mask.scalef</tt>.
-pattern MaskScaleF :: () => () => Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx512.mask.scalef</tt>.
+pattern MaskScaleF :: Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.mask.scalef</tt>.
-avx512_mask_scalef :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx512.mask.scalef</tt>.
+avx512_mask_scalef :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.intr.mask.scalef.pd.512</tt>.
-pattern MaskScaleFPDIntr :: () => () => Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>x86.avx.rsqrt</tt>.
+pattern Rsqrt :: Location -> Type -> operand -> AbstractOperation operand
 
--- | A builder for <tt>x86vector.avx512.intr.mask.scalef.pd.512</tt>.
-avx512_intr_mask_scalef_pd_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
+-- | A builder for <tt>x86.avx.rsqrt</tt>.
+avx_rsqrt :: MonadBlockBuilder m => Value -> m Value
 
--- | A pattern for <tt>x86vector.avx512.intr.mask.scalef.ps.512</tt>.
-pattern MaskScaleFPSIntr :: () => () => Location -> Type -> operand -> operand -> operand -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.amx.tile_load</tt>.
+amx_tile_load :: MonadBlockBuilder m => Type -> Value -> [Value] -> Maybe Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.intr.mask.scalef.ps.512</tt>.
-avx512_intr_mask_scalef_ps_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> Value -> Value -> m Value
+-- | A pattern for <tt>x86.amx.tile_mov_row</tt>.
+pattern TileMovRow :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx.intr.rsqrt.ps.256</tt>.
-pattern RsqrtIntr :: () => () => Location -> Type -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.amx.tile_mov_row</tt>.
+amx_tile_mov_row :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx.intr.rsqrt.ps.256</tt>.
-avx_intr_rsqrt_ps_256 :: () => MonadBlockBuilder m => Value -> m Value
+-- | A pattern for <tt>x86.amx.tile_mulf</tt>.
+pattern TileMulF :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx.rsqrt</tt>.
-pattern Rsqrt :: () => () => Location -> Type -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.amx.tile_mulf</tt>.
+amx_tile_mulf :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx.rsqrt</tt>.
-avx_rsqrt :: () => MonadBlockBuilder m => Value -> m Value
+-- | A pattern for <tt>x86.ace.tile_mulf</tt>.
+pattern TileMulFOutProd :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx512.intr.vp2intersect.d.512</tt>.
-pattern Vp2IntersectDIntr :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.ace.tile_mulf</tt>.
+ace_tile_mulf :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.intr.vp2intersect.d.512</tt>.
-avx512_intr_vp2intersect_d_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
+-- | A pattern for <tt>x86.amx.tile_muli</tt>.
+pattern TileMulI :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx512.vp2intersect</tt>.
-pattern Vp2Intersect :: () => () => Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.amx.tile_muli</tt>.
+amx_tile_muli :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.vp2intersect</tt>.
-avx512_vp2intersect :: () => MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
+-- | A pattern for <tt>x86.ace.tile_muli</tt>.
+pattern TileMulIOutProd :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
 
--- | A pattern for <tt>x86vector.avx512.intr.vp2intersect.q.512</tt>.
-pattern Vp2IntersectQIntr :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>x86.ace.tile_muli</tt>.
+ace_tile_muli :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
--- | A builder for <tt>x86vector.avx512.intr.vp2intersect.q.512</tt>.
-avx512_intr_vp2intersect_q_512 :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
+-- | A builder for <tt>x86.amx.tile_store</tt>.
+amx_tile_store :: MonadBlockBuilder m => Value -> [Value] -> Value -> Maybe Value -> m ()
+
+-- | A pattern for <tt>x86.amx.tile_zero</tt>.
+pattern TileZero :: Location -> Type -> AbstractOperation operand
+
+-- | A builder for <tt>x86.amx.tile_zero</tt>.
+amx_tile_zero :: MonadBlockBuilder m => Type -> m Value
+
+-- | A pattern for <tt>x86.avx512.vp2intersect</tt>.
+pattern Vp2Intersect :: Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>x86.avx512.vp2intersect</tt>.
+avx512_vp2intersect :: MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
 
 module MLIR.AST.Dialect.Vector
-inline_c_ffi_6989586621679224297 :: Context -> Ptr CChar -> CSize -> IO Attribute
-data Attribute
-IteratorAttr :: IteratorKind -> Attribute
 data IteratorKind
 Parallel :: IteratorKind
 Reduction :: IteratorKind
+data Attribute
+IteratorAttr :: IteratorKind -> Attribute
 castVectorAttr :: Attribute -> Maybe Attribute
 showIterator :: IteratorKind -> ByteString
-pattern Contract :: Location -> Type -> Name -> Name -> Name -> Map -> Map -> Map -> [IteratorKind] -> Operation
-pattern ContractAttrs :: Map -> Map -> Map -> [IteratorKind] -> NamedAttributes
-pattern IteratorAttrs :: [IteratorKind] -> Attribute
 iterFromAttribute :: Attribute -> Maybe IteratorKind
 itersFromAttribute :: Attribute -> Maybe [IteratorKind]
-
--- | A builder for <tt>vector.vscale</tt>.
-vscale :: () => MonadBlockBuilder m => Type -> m Value
-
--- | A pattern for <tt>vector.bitcast</tt>.
-pattern BitCast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.bitcast</tt>.
-bitcast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>vector.broadcast</tt>.
-pattern Broadcast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.broadcast</tt>.
-broadcast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A builder for <tt>vector.compressstore</tt>.
-compressstore :: () => MonadBlockBuilder m => Value -> [Value] -> Value -> Value -> m ()
-
--- | A pattern for <tt>vector.create_mask</tt>.
-pattern CreateMask :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>vector.create_mask</tt>.
-create_mask :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>vector.deinterleave</tt>.
-pattern Deinterleave :: () => () => Location -> Type -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.deinterleave</tt>.
-deinterleave :: () => MonadBlockBuilder m => Type -> Type -> Value -> m [Value]
-
--- | A builder for <tt>vector.expandload</tt>.
-expandload :: () => MonadBlockBuilder m => Type -> Value -> [Value] -> Value -> Value -> m Value
-
--- | A builder for <tt>vector.extractelement</tt>.
-extractelement :: () => MonadBlockBuilder m => Type -> Value -> Maybe Value -> m Value
-
--- | A pattern for <tt>vector.extract_strided_slice</tt>.
-pattern ExtractStridedSlice :: () => () => Location -> Type -> operand -> [Int] -> [Int] -> [Int] -> AbstractOperation operand
-
--- | A builder for <tt>vector.extract_strided_slice</tt>.
-extract_strided_slice :: () => MonadBlockBuilder m => Type -> Value -> [Int] -> [Int] -> [Int] -> m Value
-
--- | A pattern for <tt>vector.fma</tt>.
-pattern FMA :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.fma</tt>.
-fma :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
-
--- | A pattern for <tt>vector.flat_transpose</tt>.
-pattern FlatTranspose :: () => () => Location -> Type -> operand -> Int -> Int -> AbstractOperation operand
-
--- | A builder for <tt>vector.flat_transpose</tt>.
-flat_transpose :: () => MonadBlockBuilder m => Type -> Value -> Int -> Int -> m Value
-
--- | A pattern for <tt>vector.from_elements</tt>.
-pattern FromElements :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>vector.from_elements</tt>.
-from_elements :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A builder for <tt>vector.gather</tt>.
-gather :: () => MonadBlockBuilder m => Type -> Value -> [Value] -> Value -> Value -> Value -> m Value
-
--- | A builder for <tt>vector.insertelement</tt>.
-insertelement :: () => MonadBlockBuilder m => Type -> Value -> Value -> Maybe Value -> m Value
-
--- | A pattern for <tt>vector.insert_strided_slice</tt>.
-pattern InsertStridedSlice :: () => () => Location -> Type -> operand -> operand -> [Int] -> [Int] -> AbstractOperation operand
-
--- | A builder for <tt>vector.insert_strided_slice</tt>.
-insert_strided_slice :: () => MonadBlockBuilder m => Type -> Value -> Value -> [Int] -> [Int] -> m Value
-
--- | A pattern for <tt>vector.interleave</tt>.
-pattern Interleave :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.interleave</tt>.
-interleave :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A builder for <tt>vector.load</tt>.
-load :: () => MonadBlockBuilder m => Type -> Value -> [Value] -> Maybe Bool -> m Value
+pattern IteratorAttrs :: [IteratorKind] -> Attribute
+pattern ContractAttrs :: Map -> Map -> Map -> [IteratorKind] -> NamedAttributes
+pattern Contract :: Location -> Type -> Name -> Name -> Name -> Map -> Map -> Map -> [IteratorKind] -> Operation
+inline_c_ffi_6989586621679281405 :: Context -> Ptr CChar -> CSize -> IO Attribute
 
 -- | A builder for <tt>vector.mask</tt>.
-mask :: () => MonadBlockBuilder m => [Type] -> Value -> Maybe Value -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>vector.maskedload</tt>.
-maskedload :: () => MonadBlockBuilder m => Type -> Value -> [Value] -> Value -> Value -> m Value
-
--- | A builder for <tt>vector.maskedstore</tt>.
-maskedstore :: () => MonadBlockBuilder m => Value -> [Value] -> Value -> Value -> m ()
-
--- | A pattern for <tt>vector.matrix_multiply</tt>.
-pattern Matmul :: () => () => Location -> Type -> operand -> operand -> Int -> Int -> Int -> AbstractOperation operand
-
--- | A builder for <tt>vector.matrix_multiply</tt>.
-matrix_multiply :: () => MonadBlockBuilder m => Type -> Value -> Value -> Int -> Int -> Int -> m Value
-
--- | A builder for <tt>vector.outerproduct</tt>.
-outerproduct :: () => MonadBlockBuilder m => Type -> Value -> Value -> Maybe Value -> m Value
+mask :: MonadBlockBuilder m => [Type] -> Value -> Maybe Value -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>vector.print</tt>.
-print :: () => MonadBlockBuilder m => Maybe Value -> m ()
+print :: MonadBlockBuilder m => Maybe Value -> m ()
 
--- | A pattern for <tt>vector.scalable.extract</tt>.
-pattern ScalableExtract :: () => () => Location -> Type -> operand -> Int -> AbstractOperation operand
-
--- | A builder for <tt>vector.scalable.extract</tt>.
-scalable_extract :: () => MonadBlockBuilder m => Type -> Value -> Int -> m Value
-
--- | A pattern for <tt>vector.scalable.insert</tt>.
-pattern ScalableInsert :: () => () => Location -> Type -> operand -> operand -> Int -> AbstractOperation operand
-
--- | A builder for <tt>vector.scalable.insert</tt>.
-scalable_insert :: () => MonadBlockBuilder m => Type -> Value -> Value -> Int -> m Value
-
--- | A builder for <tt>vector.scatter</tt>.
-scatter :: () => MonadBlockBuilder m => Value -> [Value] -> Value -> Value -> Value -> m ()
-
--- | A pattern for <tt>vector.shape_cast</tt>.
-pattern ShapeCast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.shape_cast</tt>.
-shape_cast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>vector.splat</tt>.
-pattern Splat :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.splat</tt>.
-splat :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>vector.step</tt>.
-pattern Step :: () => () => Location -> Type -> AbstractOperation operand
+-- | A builder for <tt>vector.gather</tt>.
+gather :: MonadBlockBuilder m => Type -> Value -> [Value] -> Value -> Value -> Value -> Maybe Int -> m Value
 
 -- | A builder for <tt>vector.step</tt>.
-step :: () => MonadBlockBuilder m => Type -> m Value
-
--- | A builder for <tt>vector.store</tt>.
-store :: () => MonadBlockBuilder m => Value -> Value -> [Value] -> Maybe Bool -> m ()
-
--- | A pattern for <tt>vector.type_cast</tt>.
-pattern TypeCast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>vector.type_cast</tt>.
-type_cast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>vector.yield</tt>.
-pattern Yield :: () => () => Location -> [operand] -> AbstractOperation operand
+step :: MonadBlockBuilder m => Type -> m Value
 
 -- | A builder for <tt>vector.yield</tt>.
-yield :: () => MonadBlockBuilder m => [Value] -> m EndOfBlock
-instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.Vector.Attribute MLIR.Native.FFI.Attribute
-instance GHC.Show.Show MLIR.AST.Dialect.Vector.IteratorKind
-instance GHC.Classes.Eq MLIR.AST.Dialect.Vector.IteratorKind
-instance GHC.Show.Show MLIR.AST.Dialect.Vector.Attribute
+yield :: MonadBlockBuilder m => [Value] -> m EndOfBlock
+
+-- | A pattern for <tt>vector.step</tt>.
+pattern Step :: Location -> Type -> AbstractOperation operand
+
+-- | A pattern for <tt>vector.yield</tt>.
+pattern Yield :: Location -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>vector.vscale</tt>.
+vscale :: MonadBlockBuilder m => Type -> m Value
+
+-- | A pattern for <tt>vector.bitcast</tt>.
+pattern BitCast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.bitcast</tt>.
+bitcast :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>vector.broadcast</tt>.
+pattern Broadcast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.broadcast</tt>.
+broadcast :: MonadBlockBuilder m => Type -> Value -> m Value
+pattern OptionalI64Attr :: Maybe Int -> Maybe Attribute
+pattern InternalCompressStoreOpAttributes :: Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.compressstore</tt>.
+compressstore :: MonadBlockBuilder m => Value -> [Value] -> Value -> Value -> Maybe Int -> m ()
+
+-- | A pattern for <tt>vector.create_mask</tt>.
+pattern CreateMask :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>vector.create_mask</tt>.
+create_mask :: MonadBlockBuilder m => Type -> [Value] -> m Value
+
+-- | A pattern for <tt>vector.deinterleave</tt>.
+pattern Deinterleave :: Location -> Type -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.deinterleave</tt>.
+deinterleave :: MonadBlockBuilder m => Type -> Type -> Value -> m [Value]
+pattern InternalExpandLoadOpAttributes :: Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.expandload</tt>.
+expandload :: MonadBlockBuilder m => Type -> Value -> [Value] -> Value -> Value -> Maybe Int -> m Value
+pattern InternalExtractStridedSliceOpAttributes :: [Int] -> [Int] -> [Int] -> NamedAttributes
+
+-- | A pattern for <tt>vector.extract_strided_slice</tt>.
+pattern ExtractStridedSlice :: Location -> Type -> operand -> [Int] -> [Int] -> [Int] -> AbstractOperation operand
+
+-- | A builder for <tt>vector.extract_strided_slice</tt>.
+extract_strided_slice :: MonadBlockBuilder m => Type -> Value -> [Int] -> [Int] -> [Int] -> m Value
+
+-- | A pattern for <tt>vector.fma</tt>.
+pattern FMA :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.fma</tt>.
+fma :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+
+-- | A pattern for <tt>vector.from_elements</tt>.
+pattern FromElements :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>vector.from_elements</tt>.
+from_elements :: MonadBlockBuilder m => Type -> [Value] -> m Value
+pattern InternalGatherOpAttributes :: Maybe Int -> NamedAttributes
+pattern InternalInsertStridedSliceOpAttributes :: [Int] -> [Int] -> NamedAttributes
+
+-- | A pattern for <tt>vector.insert_strided_slice</tt>.
+pattern InsertStridedSlice :: Location -> Type -> operand -> operand -> [Int] -> [Int] -> AbstractOperation operand
+
+-- | A builder for <tt>vector.insert_strided_slice</tt>.
+insert_strided_slice :: MonadBlockBuilder m => Type -> Value -> Value -> [Int] -> [Int] -> m Value
+
+-- | A pattern for <tt>vector.interleave</tt>.
+pattern Interleave :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.interleave</tt>.
+interleave :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+pattern OptionalBoolAttr :: Maybe Bool -> Maybe Attribute
+pattern InternalLoadOpAttributes :: Maybe Bool -> Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.load</tt>.
+load :: MonadBlockBuilder m => Type -> Value -> [Value] -> Maybe Bool -> Maybe Int -> m Value
+pattern InternalMaskedLoadOpAttributes :: Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.maskedload</tt>.
+maskedload :: MonadBlockBuilder m => Type -> Value -> [Value] -> Value -> Value -> Maybe Int -> m Value
+pattern InternalMaskedStoreOpAttributes :: Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.maskedstore</tt>.
+maskedstore :: MonadBlockBuilder m => Value -> [Value] -> Value -> Value -> Maybe Int -> m ()
+
+-- | A builder for <tt>vector.outerproduct</tt>.
+outerproduct :: MonadBlockBuilder m => Type -> Value -> Value -> Maybe Value -> m Value
+pattern InternalScalableExtractOpAttributes :: Int -> NamedAttributes
+
+-- | A pattern for <tt>vector.scalable.extract</tt>.
+pattern ScalableExtract :: Location -> Type -> operand -> Int -> AbstractOperation operand
+
+-- | A builder for <tt>vector.scalable.extract</tt>.
+scalable_extract :: MonadBlockBuilder m => Type -> Value -> Int -> m Value
+pattern InternalScalableInsertOpAttributes :: Int -> NamedAttributes
+
+-- | A pattern for <tt>vector.scalable.insert</tt>.
+pattern ScalableInsert :: Location -> Type -> operand -> operand -> Int -> AbstractOperation operand
+
+-- | A builder for <tt>vector.scalable.insert</tt>.
+scalable_insert :: MonadBlockBuilder m => Type -> Value -> Value -> Int -> m Value
+pattern InternalScatterOpAttributes :: Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.scatter</tt>.
+scatter :: MonadBlockBuilder m => Maybe Type -> Value -> [Value] -> Value -> Value -> Value -> Maybe Int -> m Value
+
+-- | A pattern for <tt>vector.shape_cast</tt>.
+pattern ShapeCast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.shape_cast</tt>.
+shape_cast :: MonadBlockBuilder m => Type -> Value -> m Value
+pattern InternalStoreOpAttributes :: Maybe Bool -> Maybe Int -> NamedAttributes
+
+-- | A builder for <tt>vector.store</tt>.
+store :: MonadBlockBuilder m => Value -> Value -> [Value] -> Maybe Bool -> Maybe Int -> m ()
+
+-- | A builder for <tt>vector.to_elements</tt>.
+to_elements :: MonadBlockBuilder m => [Type] -> Value -> m Value
+
+-- | A pattern for <tt>vector.type_cast</tt>.
+pattern TypeCast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>vector.type_cast</tt>.
+type_cast :: MonadBlockBuilder m => Type -> Value -> m Value
 instance GHC.Classes.Eq MLIR.AST.Dialect.Vector.Attribute
+instance GHC.Classes.Eq MLIR.AST.Dialect.Vector.IteratorKind
+instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.Vector.Attribute MLIR.Native.FFI.Attribute
+instance GHC.Show.Show MLIR.AST.Dialect.Vector.Attribute
+instance GHC.Show.Show MLIR.AST.Dialect.Vector.IteratorKind
+
+module MLIR.AST.Dialect.UB
+
+-- | A pattern for <tt>ub.poison</tt>.
+pattern Poison :: Location -> Type -> AbstractOperation operand
+
+-- | A builder for <tt>ub.poison</tt>.
+poison :: MonadBlockBuilder m => Type -> m Value
+
+-- | A pattern for <tt>ub.unreachable</tt>.
+pattern Unreachable :: Location -> AbstractOperation operand
+
+-- | A builder for <tt>ub.unreachable</tt>.
+unreachable :: MonadBlockBuilder m => m EndOfBlock
 
 module MLIR.AST.Dialect.Tensor
 
--- | A pattern for <tt>tensor.bitcast</tt>.
-pattern Bitcast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>tensor.bitcast</tt>.
-bitcast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>tensor.cast</tt>.
-pattern Cast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>tensor.cast</tt>.
-cast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>tensor.concat</tt>.
-pattern Concat :: () => () => Location -> Type -> [operand] -> Int -> AbstractOperation operand
-
 -- | A builder for <tt>tensor.concat</tt>.
-concat :: () => MonadBlockBuilder m => Type -> [Value] -> Int -> m Value
-
--- | A pattern for <tt>tensor.dim</tt>.
-pattern Dim :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>tensor.dim</tt>.
-dim :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>tensor.empty</tt>.
-pattern Empty :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
+concat :: MonadBlockBuilder m => Type -> [Value] -> Int -> m Value
 
 -- | A builder for <tt>tensor.empty</tt>.
-empty :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A builder for <tt>tensor.extract</tt>.
-extract :: () => MonadBlockBuilder m => Type -> Value -> [Value] -> m Value
-
--- | A pattern for <tt>tensor.from_elements</tt>.
-pattern FromElements :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>tensor.from_elements</tt>.
-from_elements :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A builder for <tt>tensor.generate</tt>.
-generate :: () => MonadBlockBuilder m => Type -> [Value] -> RegionBuilderT m () -> m Value
+empty :: MonadBlockBuilder m => Type -> [Value] -> m Value
 
 -- | A builder for <tt>tensor.insert</tt>.
-insert :: () => MonadBlockBuilder m => Type -> Value -> Value -> [Value] -> m Value
+insert :: MonadBlockBuilder m => Type -> Value -> Value -> [Value] -> m Value
 
--- | A pattern for <tt>tensor.rank</tt>.
-pattern Rank :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>tensor.rank</tt>.
-rank :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>tensor.reshape</tt>.
-pattern Reshape :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>tensor.reshape</tt>.
-reshape :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A builder for <tt>tensor.splat</tt>.
-splat :: () => MonadBlockBuilder m => Type -> Value -> [Value] -> m Value
-
--- | A pattern for <tt>tensor.yield</tt>.
-pattern Yield :: () => () => Location -> operand -> AbstractOperation operand
+-- | A builder for <tt>tensor.cast</tt>.
+cast :: MonadBlockBuilder m => Type -> Value -> m Value
 
 -- | A builder for <tt>tensor.yield</tt>.
-yield :: () => MonadBlockBuilder m => Value -> m EndOfBlock
+yield :: MonadBlockBuilder m => Value -> m EndOfBlock
+
+-- | A pattern for <tt>tensor.empty</tt>.
+pattern Empty :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A pattern for <tt>tensor.yield</tt>.
+pattern Yield :: Location -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>tensor.generate</tt>.
+generate :: MonadBlockBuilder m => Type -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>tensor.rank</tt>.
+rank :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A builder for <tt>tensor.bitcast</tt>.
+bitcast :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>tensor.from_elements</tt>.
+pattern FromElements :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>tensor.from_elements</tt>.
+from_elements :: MonadBlockBuilder m => Type -> [Value] -> m Value
+
+-- | A pattern for <tt>tensor.bitcast</tt>.
+pattern Bitcast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>tensor.cast</tt>.
+pattern Cast :: Location -> Type -> operand -> AbstractOperation operand
+pattern InternalConcatOpAttributes :: Int -> NamedAttributes
+
+-- | A pattern for <tt>tensor.concat</tt>.
+pattern Concat :: Location -> Type -> [operand] -> Int -> AbstractOperation operand
+
+-- | A pattern for <tt>tensor.dim</tt>.
+pattern Dim :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>tensor.dim</tt>.
+dim :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A builder for <tt>tensor.extract</tt>.
+extract :: MonadBlockBuilder m => Type -> Value -> [Value] -> m Value
+
+-- | A pattern for <tt>tensor.rank</tt>.
+pattern Rank :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>tensor.reshape</tt>.
+pattern Reshape :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>tensor.reshape</tt>.
+reshape :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A builder for <tt>tensor.splat</tt>.
+splat :: MonadBlockBuilder m => Type -> Value -> [Value] -> m Value
 
 module MLIR.AST.Dialect.Shape
 
--- | A pattern for <tt>shape.add</tt>.
-pattern Add :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.add</tt>.
-add :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
 -- | A pattern for <tt>shape.any</tt>.
-pattern Any :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.any</tt>.
-any :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>shape.assuming_all</tt>.
-pattern AssumingAll :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.assuming_all</tt>.
-assuming_all :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A builder for <tt>shape.assuming</tt>.
-assuming :: () => MonadBlockBuilder m => [Type] -> Value -> RegionBuilderT m () -> m Value
-
--- | A pattern for <tt>shape.assuming_yield</tt>.
-pattern AssumingYield :: () => () => Location -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.assuming_yield</tt>.
-assuming_yield :: () => MonadBlockBuilder m => [Value] -> m EndOfBlock
-
--- | A pattern for <tt>shape.broadcast</tt>.
-pattern Broadcast :: () => () => Location -> Type -> [operand] -> Maybe ByteString -> AbstractOperation operand
-
--- | A builder for <tt>shape.broadcast</tt>.
-broadcast :: () => MonadBlockBuilder m => Type -> [Value] -> Maybe ByteString -> m Value
-
--- | A pattern for <tt>shape.concat</tt>.
-pattern Concat :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+pattern Any :: Location -> Type -> [operand] -> AbstractOperation operand
 
 -- | A builder for <tt>shape.concat</tt>.
-concat :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.const_size</tt>.
-pattern ConstSize :: () => () => Location -> Type -> Int -> AbstractOperation operand
-
--- | A builder for <tt>shape.const_size</tt>.
-const_size :: () => MonadBlockBuilder m => Type -> Int -> m Value
-
--- | A pattern for <tt>shape.const_witness</tt>.
-pattern ConstWitness :: () => () => Location -> Type -> Bool -> AbstractOperation operand
-
--- | A builder for <tt>shape.const_witness</tt>.
-const_witness :: () => MonadBlockBuilder m => Type -> Bool -> m Value
-
--- | A pattern for <tt>shape.cstr_broadcastable</tt>.
-pattern CstrBroadcastable :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.cstr_broadcastable</tt>.
-cstr_broadcastable :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>shape.cstr_eq</tt>.
-pattern CstrEq :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.cstr_eq</tt>.
-cstr_eq :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>shape.cstr_require</tt>.
-pattern CstrRequire :: () => () => Location -> Type -> operand -> ByteString -> AbstractOperation operand
-
--- | A builder for <tt>shape.cstr_require</tt>.
-cstr_require :: () => MonadBlockBuilder m => Type -> Value -> ByteString -> m Value
-
--- | A pattern for <tt>shape.debug_print</tt>.
-pattern DebugPrint :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.debug_print</tt>.
-debug_print :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.dim</tt>.
-pattern Dim :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.dim</tt>.
-dim :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.div</tt>.
-pattern Div :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.div</tt>.
-div :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.from_extent_tensor</tt>.
-pattern FromExtentTensor :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.from_extent_tensor</tt>.
-from_extent_tensor :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.from_extents</tt>.
-pattern FromExtents :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.from_extents</tt>.
-from_extents :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>shape.get_extent</tt>.
-pattern GetExtent :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.get_extent</tt>.
-get_extent :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.index_to_size</tt>.
-pattern IndexToSize :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.index_to_size</tt>.
-index_to_size :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.is_broadcastable</tt>.
-pattern IsBroadcastable :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>shape.is_broadcastable</tt>.
-is_broadcastable :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>shape.max</tt>.
-pattern Max :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.max</tt>.
-max :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.meet</tt>.
-pattern Meet :: () => () => Location -> Type -> operand -> operand -> Maybe ByteString -> AbstractOperation operand
-
--- | A builder for <tt>shape.meet</tt>.
-meet :: () => MonadBlockBuilder m => Type -> Value -> Value -> Maybe ByteString -> m Value
-
--- | A pattern for <tt>shape.min</tt>.
-pattern Min :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.min</tt>.
-min :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.mul</tt>.
-pattern Mul :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.mul</tt>.
-mul :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.num_elements</tt>.
-pattern NumElements :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.num_elements</tt>.
-num_elements :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.rank</tt>.
-pattern Rank :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.rank</tt>.
-rank :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A builder for <tt>shape.reduce</tt>.
-reduce :: () => MonadBlockBuilder m => [Type] -> Value -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A pattern for <tt>shape.return</tt>.
-pattern Return :: () => () => Location -> [operand] -> AbstractOperation operand
+concat :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
 
 -- | A builder for <tt>shape.return</tt>.
-return :: () => MonadBlockBuilder m => [Value] -> m EndOfBlock
+return :: MonadBlockBuilder m => [Value] -> m EndOfBlock
 
--- | A pattern for <tt>shape.shape_eq</tt>.
-pattern ShapeEq :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
+-- | A pattern for <tt>shape.div</tt>.
+pattern Div :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
--- | A builder for <tt>shape.shape_eq</tt>.
-shape_eq :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
+-- | A builder for <tt>shape.max</tt>.
+max :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
 
--- | A pattern for <tt>shape.shape_of</tt>.
-pattern ShapeOf :: () => () => Location -> Type -> operand -> AbstractOperation operand
+-- | A builder for <tt>shape.min</tt>.
+min :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
 
--- | A builder for <tt>shape.shape_of</tt>.
-shape_of :: () => MonadBlockBuilder m => Type -> Value -> m Value
+-- | A builder for <tt>shape.any</tt>.
+any :: MonadBlockBuilder m => Type -> [Value] -> m Value
 
--- | A pattern for <tt>shape.size_to_index</tt>.
-pattern SizeToIndex :: () => () => Location -> Type -> operand -> AbstractOperation operand
+-- | A builder for <tt>shape.div</tt>.
+div :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
 
--- | A builder for <tt>shape.size_to_index</tt>.
-size_to_index :: () => MonadBlockBuilder m => Type -> Value -> m Value
+-- | A builder for <tt>shape.reduce</tt>.
+reduce :: MonadBlockBuilder m => [Type] -> Value -> [Value] -> RegionBuilderT m () -> m Value
 
--- | A pattern for <tt>shape.split_at</tt>.
-pattern SplitAt :: () => () => Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+-- | A pattern for <tt>shape.min</tt>.
+pattern Min :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
--- | A builder for <tt>shape.split_at</tt>.
-split_at :: () => MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
-
--- | A pattern for <tt>shape.to_extent_tensor</tt>.
-pattern ToExtentTensor :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.to_extent_tensor</tt>.
-to_extent_tensor :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.value_as_shape</tt>.
-pattern ValueAsShape :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.value_as_shape</tt>.
-value_as_shape :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.value_of</tt>.
-pattern ValueOf :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.value_of</tt>.
-value_of :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>shape.with_shape</tt>.
-pattern With :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>shape.with_shape</tt>.
-with_shape :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>shape.yield</tt>.
-pattern Yield :: () => () => Location -> [operand] -> AbstractOperation operand
+-- | A pattern for <tt>shape.max</tt>.
+pattern Max :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>shape.yield</tt>.
-yield :: () => MonadBlockBuilder m => [Value] -> m EndOfBlock
+yield :: MonadBlockBuilder m => [Value] -> m EndOfBlock
+
+-- | A builder for <tt>shape.add</tt>.
+add :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A builder for <tt>shape.mul</tt>.
+mul :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A pattern for <tt>shape.yield</tt>.
+pattern Yield :: Location -> [operand] -> AbstractOperation operand
+
+-- | A pattern for <tt>shape.add</tt>.
+pattern Add :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>shape.mul</tt>.
+pattern Mul :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.rank</tt>.
+rank :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.broadcast</tt>.
+pattern Broadcast :: Location -> Type -> [operand] -> Maybe ByteString -> AbstractOperation operand
+
+-- | A builder for <tt>shape.broadcast</tt>.
+broadcast :: MonadBlockBuilder m => Type -> [Value] -> Maybe ByteString -> m Value
+
+-- | A pattern for <tt>shape.concat</tt>.
+pattern Concat :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>shape.dim</tt>.
+pattern Dim :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.dim</tt>.
+dim :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A pattern for <tt>shape.rank</tt>.
+pattern Rank :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>shape.assuming_all</tt>.
+pattern AssumingAll :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.assuming_all</tt>.
+assuming_all :: MonadBlockBuilder m => Type -> [Value] -> m Value
+
+-- | A builder for <tt>shape.assuming</tt>.
+assuming :: MonadBlockBuilder m => [Type] -> Value -> RegionBuilderT m () -> m Value
+
+-- | A pattern for <tt>shape.assuming_yield</tt>.
+pattern AssumingYield :: Location -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.assuming_yield</tt>.
+assuming_yield :: MonadBlockBuilder m => [Value] -> m EndOfBlock
+pattern OptionalStrAttr :: Maybe ByteString -> Maybe Attribute
+pattern InternalBroadcastOpAttributes :: Maybe ByteString -> NamedAttributes
+pattern InternalConstSizeOpAttributes :: Int -> NamedAttributes
+
+-- | A pattern for <tt>shape.const_size</tt>.
+pattern ConstSize :: Location -> Type -> Int -> AbstractOperation operand
+
+-- | A builder for <tt>shape.const_size</tt>.
+const_size :: MonadBlockBuilder m => Type -> Int -> m Value
+pattern InternalConstWitnessOpAttributes :: Bool -> NamedAttributes
+
+-- | A pattern for <tt>shape.const_witness</tt>.
+pattern ConstWitness :: Location -> Type -> Bool -> AbstractOperation operand
+
+-- | A builder for <tt>shape.const_witness</tt>.
+const_witness :: MonadBlockBuilder m => Type -> Bool -> m Value
+
+-- | A pattern for <tt>shape.cstr_broadcastable</tt>.
+pattern CstrBroadcastable :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.cstr_broadcastable</tt>.
+cstr_broadcastable :: MonadBlockBuilder m => Type -> [Value] -> m Value
+
+-- | A pattern for <tt>shape.cstr_eq</tt>.
+pattern CstrEq :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.cstr_eq</tt>.
+cstr_eq :: MonadBlockBuilder m => Type -> [Value] -> m Value
+pattern InternalCstrRequireOpAttributes :: ByteString -> NamedAttributes
+
+-- | A pattern for <tt>shape.cstr_require</tt>.
+pattern CstrRequire :: Location -> Type -> operand -> ByteString -> AbstractOperation operand
+
+-- | A builder for <tt>shape.cstr_require</tt>.
+cstr_require :: MonadBlockBuilder m => Type -> Value -> ByteString -> m Value
+
+-- | A pattern for <tt>shape.debug_print</tt>.
+pattern DebugPrint :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.debug_print</tt>.
+debug_print :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.from_extent_tensor</tt>.
+pattern FromExtentTensor :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.from_extent_tensor</tt>.
+from_extent_tensor :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.from_extents</tt>.
+pattern FromExtents :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.from_extents</tt>.
+from_extents :: MonadBlockBuilder m => Type -> [Value] -> m Value
+
+-- | A pattern for <tt>shape.get_extent</tt>.
+pattern GetExtent :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.get_extent</tt>.
+get_extent :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A pattern for <tt>shape.index_to_size</tt>.
+pattern IndexToSize :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.index_to_size</tt>.
+index_to_size :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.is_broadcastable</tt>.
+pattern IsBroadcastable :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.is_broadcastable</tt>.
+is_broadcastable :: MonadBlockBuilder m => Type -> [Value] -> m Value
+pattern InternalMeetOpAttributes :: Maybe ByteString -> NamedAttributes
+
+-- | A pattern for <tt>shape.meet</tt>.
+pattern Meet :: Location -> Type -> operand -> operand -> Maybe ByteString -> AbstractOperation operand
+
+-- | A builder for <tt>shape.meet</tt>.
+meet :: MonadBlockBuilder m => Type -> Value -> Value -> Maybe ByteString -> m Value
+
+-- | A pattern for <tt>shape.num_elements</tt>.
+pattern NumElements :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.num_elements</tt>.
+num_elements :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.return</tt>.
+pattern Return :: Location -> [operand] -> AbstractOperation operand
+
+-- | A pattern for <tt>shape.shape_eq</tt>.
+pattern ShapeEq :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>shape.shape_eq</tt>.
+shape_eq :: MonadBlockBuilder m => Type -> [Value] -> m Value
+
+-- | A pattern for <tt>shape.shape_of</tt>.
+pattern ShapeOf :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.shape_of</tt>.
+shape_of :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.size_to_index</tt>.
+pattern SizeToIndex :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.size_to_index</tt>.
+size_to_index :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.split_at</tt>.
+pattern SplitAt :: Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.split_at</tt>.
+split_at :: MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
+
+-- | A pattern for <tt>shape.to_extent_tensor</tt>.
+pattern ToExtentTensor :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.to_extent_tensor</tt>.
+to_extent_tensor :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.value_as_shape</tt>.
+pattern ValueAsShape :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.value_as_shape</tt>.
+value_as_shape :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.value_of</tt>.
+pattern ValueOf :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.value_of</tt>.
+value_of :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>shape.with_shape</tt>.
+pattern With :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>shape.with_shape</tt>.
+with_shape :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
 
 module MLIR.AST.Dialect.Linalg
 
--- | A pattern for <tt>linalg.index</tt>.
-pattern Linalg_Index :: () => () => Location -> Type -> Int -> AbstractOperation operand
-
 -- | A builder for <tt>linalg.index</tt>.
-index :: () => MonadBlockBuilder m => Type -> Int -> m Value
-
--- | A builder for <tt>linalg.softmax</tt>.
-softmax :: () => MonadBlockBuilder m => [Type] -> Value -> Value -> Int -> m Value
-
--- | A pattern for <tt>linalg.winograd_filter_transform</tt>.
-pattern Linalg_WinogradFilterTransform :: () => () => Location -> Type -> operand -> operand -> Int -> Int -> AbstractOperation operand
-
--- | A builder for <tt>linalg.winograd_filter_transform</tt>.
-winograd_filter_transform :: () => MonadBlockBuilder m => Type -> Value -> Value -> Int -> Int -> m Value
-
--- | A pattern for <tt>linalg.winograd_input_transform</tt>.
-pattern Linalg_WinogradInputTransform :: () => () => Location -> Type -> operand -> operand -> Int -> Int -> AbstractOperation operand
-
--- | A builder for <tt>linalg.winograd_input_transform</tt>.
-winograd_input_transform :: () => MonadBlockBuilder m => Type -> Value -> Value -> Int -> Int -> m Value
-
--- | A pattern for <tt>linalg.winograd_output_transform</tt>.
-pattern Linalg_WinogradOutputTransform :: () => () => Location -> Type -> operand -> operand -> Int -> Int -> AbstractOperation operand
-
--- | A builder for <tt>linalg.winograd_output_transform</tt>.
-winograd_output_transform :: () => MonadBlockBuilder m => Type -> Value -> Value -> Int -> Int -> m Value
-
--- | A pattern for <tt>linalg.yield</tt>.
-pattern Linalg_Yield :: () => () => Location -> [operand] -> AbstractOperation operand
+index :: MonadBlockBuilder m => Type -> Int -> m Value
 
 -- | A builder for <tt>linalg.yield</tt>.
-yield :: () => MonadBlockBuilder m => [Value] -> m EndOfBlock
+yield :: MonadBlockBuilder m => [Value] -> m EndOfBlock
+pattern InternalIndexOpAttributes :: Int -> NamedAttributes
 
--- | A builder for <tt>linalg.abs</tt>.
-abs :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+-- | A pattern for <tt>linalg.index</tt>.
+pattern Linalg_Index :: Location -> Type -> Int -> AbstractOperation operand
+pattern InternalSoftmaxOpAttributes :: Int -> NamedAttributes
 
--- | A builder for <tt>linalg.add</tt>.
-add :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+-- | A builder for <tt>linalg.softmax</tt>.
+softmax :: MonadBlockBuilder m => [Type] -> Value -> Value -> Int -> m Value
 
--- | A builder for <tt>linalg.batch_matmul</tt>.
-batch_matmul :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.batch_matmul_transpose_a</tt>.
-batch_matmul_transpose_a :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.batch_matmul_transpose_b</tt>.
-batch_matmul_transpose_b :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.batch_matvec</tt>.
-batch_matvec :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.batch_mmt4d</tt>.
-batch_mmt4d :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.batch_reduce_matmul</tt>.
-batch_reduce_matmul :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.batch_vecmat</tt>.
-batch_vecmat :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.ceil</tt>.
-ceil :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.contract</tt>.
-contract :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> [Map] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_1d_ncw_fcw</tt>.
-conv_1d_ncw_fcw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_1d_nwc_wcf</tt>.
-conv_1d_nwc_wcf :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_1d</tt>.
-conv_1d :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nchw_fchw</tt>.
-conv_2d_nchw_fchw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nchw_fchw_q</tt>.
-conv_2d_nchw_fchw_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_ngchw_fgchw</tt>.
-conv_2d_ngchw_fgchw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_ngchw_gfchw</tt>.
-conv_2d_ngchw_gfchw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_ngchw_gfchw_q</tt>.
-conv_2d_ngchw_gfchw_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nhwc_fhwc</tt>.
-conv_2d_nhwc_fhwc :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nhwc_fhwc_q</tt>.
-conv_2d_nhwc_fhwc_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nhwc_hwcf</tt>.
-conv_2d_nhwc_hwcf :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nhwc_hwcf_q</tt>.
-conv_2d_nhwc_hwcf_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nhwgc_gfhwc</tt>.
-conv_2d_nhwgc_gfhwc :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d_nhwgc_gfhwc_q</tt>.
-conv_2d_nhwgc_gfhwc_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_2d</tt>.
-conv_2d :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_3d_ncdhw_fcdhw</tt>.
-conv_3d_ncdhw_fcdhw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_3d_ndhwc_dhwcf</tt>.
-conv_3d_ndhwc_dhwcf :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_3d_ndhwc_dhwcf_q</tt>.
-conv_3d_ndhwc_dhwcf_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.conv_3d</tt>.
-conv_3d :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.copy</tt>.
-copy :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_1d_ncw_cw</tt>.
-depthwise_conv_1d_ncw_cw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_1d_nwc_wc</tt>.
-depthwise_conv_1d_nwc_wc :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_1d_nwc_wcm</tt>.
-depthwise_conv_1d_nwc_wcm :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_2d_nchw_chw</tt>.
-depthwise_conv_2d_nchw_chw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwc</tt>.
-depthwise_conv_2d_nhwc_hwc :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwc_q</tt>.
-depthwise_conv_2d_nhwc_hwc_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwcm</tt>.
-depthwise_conv_2d_nhwc_hwcm :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwcm_q</tt>.
-depthwise_conv_2d_nhwc_hwcm_q :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_3d_ncdhw_cdhw</tt>.
-depthwise_conv_3d_ncdhw_cdhw :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_3d_ndhwc_dhwc</tt>.
-depthwise_conv_3d_ndhwc_dhwc :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.depthwise_conv_3d_ndhwc_dhwcm</tt>.
-depthwise_conv_3d_ndhwc_dhwcm :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.div</tt>.
-div :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.div_unsigned</tt>.
-div_unsigned :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.dot</tt>.
-dot :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.elemwise_binary</tt>.
-elemwise_binary :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.elemwise_unary</tt>.
-elemwise_unary :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.erf</tt>.
-erf :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.exp</tt>.
-exp :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.fill</tt>.
-fill :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.fill_rng_2d</tt>.
-fill_rng_2d :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.floor</tt>.
-floor :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.log</tt>.
-log :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+-- | A pattern for <tt>linalg.yield</tt>.
+pattern Linalg_Yield :: Location -> [operand] -> AbstractOperation operand
 
 -- | A builder for <tt>linalg.map</tt>.
-map :: () => MonadBlockBuilder m => [Type] -> [Value] -> Value -> RegionBuilderT m () -> m Value
+map :: MonadBlockBuilder m => [Type] -> [Value] -> Value -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.fill</tt>.
+fill :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.copy</tt>.
+copy :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.dot</tt>.
+dot :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pattern OptionalAffineMapArrayAttr :: Maybe [Map] -> Maybe Attribute
+pattern InternalBatchMatmulOpAttributes :: Maybe [Map] -> NamedAttributes
+
+-- | A builder for <tt>linalg.batch_matmul</tt>.
+batch_matmul :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> Maybe [Map] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.batch_matvec</tt>.
+batch_matvec :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.batch_mmt4d</tt>.
+batch_mmt4d :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pattern InternalBatchReduceMatmulOpAttributes :: Maybe [Map] -> NamedAttributes
+
+-- | A builder for <tt>linalg.batch_reduce_matmul</tt>.
+batch_reduce_matmul :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> Maybe [Map] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.batch_vecmat</tt>.
+batch_vecmat :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pattern InternalContractOpAttributes :: [Map] -> NamedAttributes
+
+-- | A builder for <tt>linalg.contract</tt>.
+contract :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> [Map] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_1d_ncw_fcw</tt>.
+conv_1d_ncw_fcw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_1d_nwc_wcf</tt>.
+conv_1d_nwc_wcf :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_1d</tt>.
+conv_1d :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nchw_fchw</tt>.
+conv_2d_nchw_fchw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nchw_fchw_q</tt>.
+conv_2d_nchw_fchw_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_ngchw_fgchw</tt>.
+conv_2d_ngchw_fgchw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_ngchw_gfchw</tt>.
+conv_2d_ngchw_gfchw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_ngchw_gfchw_q</tt>.
+conv_2d_ngchw_gfchw_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nhwc_fhwc</tt>.
+conv_2d_nhwc_fhwc :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nhwc_fhwc_q</tt>.
+conv_2d_nhwc_fhwc_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nhwc_hwcf</tt>.
+conv_2d_nhwc_hwcf :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nhwc_hwcf_q</tt>.
+conv_2d_nhwc_hwcf_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nhwgc_gfhwc</tt>.
+conv_2d_nhwgc_gfhwc :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d_nhwgc_gfhwc_q</tt>.
+conv_2d_nhwgc_gfhwc_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_2d</tt>.
+conv_2d :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_3d_ncdhw_fcdhw</tt>.
+conv_3d_ncdhw_fcdhw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_3d_ndhwc_dhwcf</tt>.
+conv_3d_ndhwc_dhwcf :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_3d_ndhwc_dhwcf_q</tt>.
+conv_3d_ndhwc_dhwcf_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.conv_3d</tt>.
+conv_3d :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_1d_ncw_cw</tt>.
+depthwise_conv_1d_ncw_cw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_1d_nwc_wc</tt>.
+depthwise_conv_1d_nwc_wc :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_1d_nwc_wcm</tt>.
+depthwise_conv_1d_nwc_wcm :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_2d_nchw_chw</tt>.
+depthwise_conv_2d_nchw_chw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwc</tt>.
+depthwise_conv_2d_nhwc_hwc :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwc_q</tt>.
+depthwise_conv_2d_nhwc_hwc_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwcm</tt>.
+depthwise_conv_2d_nhwc_hwcm :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_2d_nhwc_hwcm_q</tt>.
+depthwise_conv_2d_nhwc_hwcm_q :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_3d_ncdhw_cdhw</tt>.
+depthwise_conv_3d_ncdhw_cdhw :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_3d_ndhwc_dhwc</tt>.
+depthwise_conv_3d_ndhwc_dhwc :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.depthwise_conv_3d_ndhwc_dhwcm</tt>.
+depthwise_conv_3d_ndhwc_dhwcm :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+
+-- | A builder for <tt>linalg.fill_rng_2d</tt>.
+fill_rng_2d :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pattern InternalMatmulOpAttributes :: Maybe [Map] -> NamedAttributes
 
 -- | A builder for <tt>linalg.matmul</tt>.
-matmul :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> Maybe [Map] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.matmul_transpose_a</tt>.
-matmul_transpose_a :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.matmul_transpose_b</tt>.
-matmul_transpose_b :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+matmul :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> Maybe [Map] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.matvec</tt>.
-matvec :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.max</tt>.
-max :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.min</tt>.
-min :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+matvec :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.mmt4d</tt>.
-mmt4d :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.mul</tt>.
-mul :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.negf</tt>.
-negf :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+mmt4d :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nchw_max</tt>.
-pooling_nchw_max :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nchw_max :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nchw_sum</tt>.
-pooling_nchw_sum :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nchw_sum :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_ncw_max</tt>.
-pooling_ncw_max :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_ncw_max :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_ncw_sum</tt>.
-pooling_ncw_sum :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_ncw_sum :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_ndhwc_max</tt>.
-pooling_ndhwc_max :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_ndhwc_max :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_ndhwc_min</tt>.
-pooling_ndhwc_min :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_ndhwc_min :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_ndhwc_sum</tt>.
-pooling_ndhwc_sum :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_ndhwc_sum :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nhwc_max</tt>.
-pooling_nhwc_max :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nhwc_max :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nhwc_max_unsigned</tt>.
-pooling_nhwc_max_unsigned :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nhwc_max_unsigned :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nhwc_min</tt>.
-pooling_nhwc_min :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nhwc_min :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nhwc_min_unsigned</tt>.
-pooling_nhwc_min_unsigned :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nhwc_min_unsigned :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nhwc_sum</tt>.
-pooling_nhwc_sum :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nhwc_sum :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nwc_max</tt>.
-pooling_nwc_max :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nwc_max :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nwc_max_unsigned</tt>.
-pooling_nwc_max_unsigned :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nwc_max_unsigned :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nwc_min</tt>.
-pooling_nwc_min :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nwc_min :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nwc_min_unsigned</tt>.
-pooling_nwc_min_unsigned :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nwc_min_unsigned :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.pooling_nwc_sum</tt>.
-pooling_nwc_sum :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.powf</tt>.
-powf :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pooling_nwc_sum :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.quantized_batch_matmul</tt>.
-quantized_batch_matmul :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+quantized_batch_matmul :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.quantized_matmul</tt>.
-quantized_matmul :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+quantized_matmul :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+pattern InternalScaledContractOpAttributes :: [Map] -> NamedAttributes
 
--- | A builder for <tt>linalg.reciprocal</tt>.
-reciprocal :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.round</tt>.
-round :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.rsqrt</tt>.
-rsqrt :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.select</tt>.
-select :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.sqrt</tt>.
-sqrt :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.square</tt>.
-square :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.sub</tt>.
-sub :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
-
--- | A builder for <tt>linalg.tanh</tt>.
-tanh :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+-- | A builder for <tt>linalg.scaled_contract</tt>.
+scaled_contract :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> [Map] -> RegionBuilderT m () -> m Value
 
 -- | A builder for <tt>linalg.vecmat</tt>.
-vecmat :: () => MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
+vecmat :: MonadBlockBuilder m => [Type] -> [Value] -> [Value] -> RegionBuilderT m () -> m Value
 
 module MLIR.AST.Dialect.LLVM
 data Type
@@ -1392,628 +1542,1299 @@ pattern Array :: Int -> Type -> Type
 pattern Void :: Type
 pattern LiteralStruct :: [Type] -> Type
 
--- | A pattern for <tt>llvm.ashr</tt>.
-pattern AShr :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.ashr</tt>.
-ashr :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.add</tt>.
-pattern Add :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.add</tt>.
-add :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.addrspacecast</tt>.
-pattern AddrSpaceCast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.addrspacecast</tt>.
-addrspacecast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.and</tt>.
-pattern And :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.and</tt>.
-and :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.bitcast</tt>.
-pattern Bitcast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.bitcast</tt>.
-bitcast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A builder for <tt>llvm.call_intrinsic</tt>.
-call_intrinsic :: () => MonadBlockBuilder m => Maybe Type -> [Value] -> [Value] -> ByteString -> [Int] -> Maybe [Attribute] -> m Value
-
--- | A builder for <tt>llvm.call</tt>.
-call :: () => MonadBlockBuilder m => Maybe Type -> [Value] -> [Value] -> Maybe [Int] -> [Int] -> Maybe [Attribute] -> m Value
-
--- | A pattern for <tt>llvm.mlir.constant</tt>.
-pattern Constant :: () => () => Location -> Type -> Attribute -> AbstractOperation operand
-
--- | A builder for <tt>llvm.mlir.constant</tt>.
-mlir_constant :: () => MonadBlockBuilder m => Type -> Attribute -> m Value
-
--- | A pattern for <tt>llvm.extractelement</tt>.
-pattern ExtractElement :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.extractelement</tt>.
-extractelement :: () => MonadBlockBuilder m => Type -> Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.fadd</tt>.
-pattern FAdd :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fadd</tt>.
-fadd :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.fdiv</tt>.
-pattern FDiv :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fdiv</tt>.
-fdiv :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.fmul</tt>.
-pattern FMul :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fmul</tt>.
-fmul :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.fneg</tt>.
-pattern FNeg :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fneg</tt>.
-fneg :: () => MonadBlockBuilder m => Value -> m Value
-
--- | A pattern for <tt>llvm.fpext</tt>.
-pattern FPExt :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fpext</tt>.
-fpext :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.fptosi</tt>.
-pattern FPToSI :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fptosi</tt>.
-fptosi :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.fptoui</tt>.
-pattern FPToUI :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fptoui</tt>.
-fptoui :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.fptrunc</tt>.
-pattern FPTrunc :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fptrunc</tt>.
-fptrunc :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.frem</tt>.
-pattern FRem :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.frem</tt>.
-frem :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.fsub</tt>.
-pattern FSub :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.fsub</tt>.
-fsub :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.freeze</tt>.
-pattern Freeze :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
 -- | A builder for <tt>llvm.freeze</tt>.
-freeze :: () => MonadBlockBuilder m => Value -> m Value
-
--- | A builder for <tt>llvm.inline_asm</tt>.
-inline_asm :: () => MonadBlockBuilder m => Maybe Type -> [Value] -> ByteString -> ByteString -> Maybe [Attribute] -> m Value
-
--- | A pattern for <tt>llvm.insertelement</tt>.
-pattern InsertElement :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.insertelement</tt>.
-insertelement :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.inttoptr</tt>.
-pattern IntToPtr :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.inttoptr</tt>.
-inttoptr :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.lshr</tt>.
-pattern LShr :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.lshr</tt>.
-lshr :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.landingpad</tt>.
-pattern Landingpad :: () => () => Location -> Type -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>llvm.landingpad</tt>.
-landingpad :: () => MonadBlockBuilder m => Type -> [Value] -> m Value
-
--- | A pattern for <tt>llvm.load</tt>.
-pattern Load :: () => () => Location -> Type -> operand -> Maybe Int -> Maybe ByteString -> AbstractOperation operand
-
--- | A builder for <tt>llvm.load</tt>.
-load :: () => MonadBlockBuilder m => Type -> Value -> Maybe Int -> Maybe ByteString -> m Value
-
--- | A pattern for <tt>llvm.mul</tt>.
-pattern Mul :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.mul</tt>.
-mul :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.mlir.none</tt>.
-pattern NoneToken :: () => () => Location -> Type -> AbstractOperation operand
-
--- | A builder for <tt>llvm.mlir.none</tt>.
-mlir_none :: () => MonadBlockBuilder m => Type -> m Value
-
--- | A pattern for <tt>llvm.or</tt>.
-pattern Or :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.or</tt>.
-or :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.mlir.poison</tt>.
-pattern Poison :: () => () => Location -> Type -> AbstractOperation operand
-
--- | A builder for <tt>llvm.mlir.poison</tt>.
-mlir_poison :: () => MonadBlockBuilder m => Type -> m Value
-
--- | A pattern for <tt>llvm.ptrtoint</tt>.
-pattern PtrToInt :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.ptrtoint</tt>.
-ptrtoint :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.resume</tt>.
-pattern Resume :: () => () => Location -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.resume</tt>.
-resume :: () => MonadBlockBuilder m => Value -> m EndOfBlock
+freeze :: MonadBlockBuilder m => Value -> m Value
 
 -- | A builder for <tt>llvm.return</tt>.
-return :: () => MonadBlockBuilder m => Maybe Value -> m EndOfBlock
+return :: MonadBlockBuilder m => Maybe Value -> m EndOfBlock
 
--- | A pattern for <tt>llvm.sdiv</tt>.
-pattern SDiv :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>llvm.and</tt>.
+and :: MonadBlockBuilder m => Value -> Value -> m Value
 
--- | A builder for <tt>llvm.sdiv</tt>.
-sdiv :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.sext</tt>.
-pattern SExt :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.sext</tt>.
-sext :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.sitofp</tt>.
-pattern SIToFP :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.sitofp</tt>.
-sitofp :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.srem</tt>.
-pattern SRem :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.srem</tt>.
-srem :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.select</tt>.
-pattern Select :: () => () => Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.select</tt>.
-select :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.shl</tt>.
-pattern Shl :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.shl</tt>.
-shl :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.shufflevector</tt>.
-pattern ShuffleVector :: () => () => Location -> Type -> operand -> operand -> [Int] -> AbstractOperation operand
-
--- | A builder for <tt>llvm.shufflevector</tt>.
-shufflevector :: () => MonadBlockBuilder m => Type -> Value -> Value -> [Int] -> m Value
-
--- | A pattern for <tt>llvm.store</tt>.
-pattern Store :: () => () => Location -> operand -> operand -> Maybe Int -> Maybe ByteString -> AbstractOperation operand
-
--- | A builder for <tt>llvm.store</tt>.
-store :: () => MonadBlockBuilder m => Value -> Value -> Maybe Int -> Maybe ByteString -> m ()
-
--- | A pattern for <tt>llvm.sub</tt>.
-pattern Sub :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.sub</tt>.
-sub :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.trunc</tt>.
-pattern Trunc :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.trunc</tt>.
-trunc :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.udiv</tt>.
-pattern UDiv :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.udiv</tt>.
-udiv :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.uitofp</tt>.
-pattern UIToFP :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.uitofp</tt>.
-uitofp :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.urem</tt>.
-pattern URem :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.urem</tt>.
-urem :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>llvm.mlir.undef</tt>.
-pattern Undef :: () => () => Location -> Type -> AbstractOperation operand
-
--- | A builder for <tt>llvm.mlir.undef</tt>.
-mlir_undef :: () => MonadBlockBuilder m => Type -> m Value
-
--- | A pattern for <tt>llvm.unreachable</tt>.
-pattern Unreachable :: () => () => Location -> AbstractOperation operand
-
--- | A builder for <tt>llvm.unreachable</tt>.
-unreachable :: () => MonadBlockBuilder m => m EndOfBlock
-
--- | A pattern for <tt>llvm.va_arg</tt>.
-pattern VaArg :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>llvm.va_arg</tt>.
-va_arg :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>llvm.xor</tt>.
-pattern XOr :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+-- | A builder for <tt>llvm.or</tt>.
+or :: MonadBlockBuilder m => Value -> Value -> m Value
 
 -- | A builder for <tt>llvm.xor</tt>.
-xor :: () => MonadBlockBuilder m => Value -> Value -> m Value
+xor :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.and</tt>.
+pattern And :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.add</tt>.
+add :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A builder for <tt>llvm.select</tt>.
+select :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+
+-- | A builder for <tt>llvm.mul</tt>.
+mul :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.select</tt>.
+pattern Select :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>llvm.mlir.constant</tt>.
+pattern Constant :: Location -> Type -> Attribute -> AbstractOperation operand
+
+-- | A pattern for <tt>llvm.load</tt>.
+pattern Load :: Location -> Type -> operand -> Maybe Int -> Maybe ByteString -> AbstractOperation operand
+
+-- | A pattern for <tt>llvm.add</tt>.
+pattern Add :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>llvm.mul</tt>.
+pattern Mul :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A pattern for <tt>llvm.store</tt>.
+pattern Store :: Location -> operand -> operand -> Maybe Int -> Maybe ByteString -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.bitcast</tt>.
+bitcast :: MonadBlockBuilder m => Type -> Value -> m Value
+pattern OptionalI64Attr :: Maybe Int -> Maybe Attribute
+pattern InternalLoadOpAttributes :: Maybe Int -> Maybe ByteString -> NamedAttributes
+
+-- | A builder for <tt>llvm.load</tt>.
+load :: MonadBlockBuilder m => Type -> Value -> Maybe Int -> Maybe ByteString -> m Value
+pattern InternalStoreOpAttributes :: Maybe Int -> Maybe ByteString -> NamedAttributes
+
+-- | A builder for <tt>llvm.store</tt>.
+store :: MonadBlockBuilder m => Value -> Value -> Maybe Int -> Maybe ByteString -> m ()
+
+-- | A pattern for <tt>llvm.mlir.poison</tt>.
+pattern Poison :: Location -> Type -> AbstractOperation operand
+
+-- | A pattern for <tt>llvm.unreachable</tt>.
+pattern Unreachable :: Location -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.unreachable</tt>.
+unreachable :: MonadBlockBuilder m => m EndOfBlock
+
+-- | A pattern for <tt>llvm.bitcast</tt>.
+pattern Bitcast :: Location -> Type -> operand -> AbstractOperation operand
+pattern OptionalStrAttr :: Maybe ByteString -> Maybe Attribute
+
+-- | A pattern for <tt>llvm.ashr</tt>.
+pattern AShr :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.ashr</tt>.
+ashr :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.addrspacecast</tt>.
+pattern AddrSpaceCast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.addrspacecast</tt>.
+addrspacecast :: MonadBlockBuilder m => Type -> Value -> m Value
+pattern OptionalArrayAttr :: Maybe [Attribute] -> Maybe Attribute
+pattern InternalCallIntrinsicOpAttributes :: ByteString -> [Int] -> Maybe [Attribute] -> NamedAttributes
+
+-- | A builder for <tt>llvm.call_intrinsic</tt>.
+call_intrinsic :: MonadBlockBuilder m => Maybe Type -> [Value] -> [Value] -> ByteString -> [Int] -> Maybe [Attribute] -> m Value
+pattern OptionalDenseI32ArrayAttr :: Maybe [Int] -> Maybe Attribute
+pattern OptionalDictionaryAttr :: Maybe (Map Name Attribute) -> Maybe Attribute
+pattern InternalCallOpAttributes :: Maybe ByteString -> Maybe [Attribute] -> Maybe [Int] -> Maybe ByteString -> Maybe ByteString -> Maybe (Map Name Attribute) -> [Int] -> Maybe [Attribute] -> NamedAttributes
+
+-- | A builder for <tt>llvm.call</tt>.
+call :: MonadBlockBuilder m => Maybe Type -> [Value] -> [Value] -> Maybe ByteString -> Maybe [Attribute] -> Maybe [Int] -> Maybe ByteString -> Maybe ByteString -> Maybe (Map Name Attribute) -> [Int] -> Maybe [Attribute] -> m Value
+pattern InternalCondBrOpAttributes :: Maybe [Int] -> NamedAttributes
+pattern InternalConstantOpAttributes :: Attribute -> NamedAttributes
+
+-- | A builder for <tt>llvm.mlir.constant</tt>.
+mlir_constant :: MonadBlockBuilder m => Type -> Attribute -> m Value
+
+-- | A pattern for <tt>llvm.extractelement</tt>.
+pattern ExtractElement :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.extractelement</tt>.
+extractelement :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fadd</tt>.
+pattern FAdd :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fadd</tt>.
+fadd :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fdiv</tt>.
+pattern FDiv :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fdiv</tt>.
+fdiv :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fmul</tt>.
+pattern FMul :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fmul</tt>.
+fmul :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fneg</tt>.
+pattern FNeg :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fneg</tt>.
+fneg :: MonadBlockBuilder m => Value -> m Value
+
+-- | A pattern for <tt>llvm.fpext</tt>.
+pattern FPExt :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fpext</tt>.
+fpext :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fptosi</tt>.
+pattern FPToSI :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fptosi</tt>.
+fptosi :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fptoui</tt>.
+pattern FPToUI :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fptoui</tt>.
+fptoui :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fptrunc</tt>.
+pattern FPTrunc :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fptrunc</tt>.
+fptrunc :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.frem</tt>.
+pattern FRem :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.frem</tt>.
+frem :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.fsub</tt>.
+pattern FSub :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.fsub</tt>.
+fsub :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.freeze</tt>.
+pattern Freeze :: Location -> Type -> operand -> AbstractOperation operand
+pattern InternalIndirectBrOpAttributes :: [Int] -> NamedAttributes
+pattern InternalInlineAsmOpAttributes :: ByteString -> ByteString -> Maybe [Attribute] -> NamedAttributes
+
+-- | A builder for <tt>llvm.inline_asm</tt>.
+inline_asm :: MonadBlockBuilder m => Maybe Type -> [Value] -> ByteString -> ByteString -> Maybe [Attribute] -> m Value
+
+-- | A pattern for <tt>llvm.insertelement</tt>.
+pattern InsertElement :: Location -> Type -> operand -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.insertelement</tt>.
+insertelement :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.inttoptr</tt>.
+pattern IntToPtr :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.inttoptr</tt>.
+inttoptr :: MonadBlockBuilder m => Type -> Value -> m Value
+pattern InternalInvokeOpAttributes :: Maybe [Int] -> Maybe (Map Name Attribute) -> [Int] -> Maybe [Attribute] -> NamedAttributes
+
+-- | A pattern for <tt>llvm.lshr</tt>.
+pattern LShr :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.lshr</tt>.
+lshr :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.landingpad</tt>.
+pattern Landingpad :: Location -> Type -> [operand] -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.landingpad</tt>.
+landingpad :: MonadBlockBuilder m => Type -> [Value] -> m Value
+pattern InternalModuleFlagsOpAttributes :: [Attribute] -> NamedAttributes
+
+-- | A pattern for <tt>llvm.module_flags</tt>.
+pattern ModuleFlags :: Location -> [Attribute] -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.module_flags</tt>.
+module_flags :: MonadBlockBuilder m => [Attribute] -> m ()
+
+-- | A pattern for <tt>llvm.mlir.none</tt>.
+pattern NoneToken :: Location -> Type -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.mlir.none</tt>.
+mlir_none :: MonadBlockBuilder m => Type -> m Value
+
+-- | A pattern for <tt>llvm.or</tt>.
+pattern Or :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.mlir.poison</tt>.
+mlir_poison :: MonadBlockBuilder m => Type -> m Value
+
+-- | A pattern for <tt>llvm.ptrtoaddr</tt>.
+pattern PtrToAddr :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.ptrtoaddr</tt>.
+ptrtoaddr :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.ptrtoint</tt>.
+pattern PtrToInt :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.ptrtoint</tt>.
+ptrtoint :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.resume</tt>.
+pattern Resume :: Location -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.resume</tt>.
+resume :: MonadBlockBuilder m => Value -> m EndOfBlock
+
+-- | A pattern for <tt>llvm.sdiv</tt>.
+pattern SDiv :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.sdiv</tt>.
+sdiv :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.sext</tt>.
+pattern SExt :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.sext</tt>.
+sext :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.sitofp</tt>.
+pattern SIToFP :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.sitofp</tt>.
+sitofp :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.srem</tt>.
+pattern SRem :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.srem</tt>.
+srem :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.shl</tt>.
+pattern Shl :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.shl</tt>.
+shl :: MonadBlockBuilder m => Value -> Value -> m Value
+pattern InternalShuffleVectorOpAttributes :: [Int] -> NamedAttributes
+
+-- | A pattern for <tt>llvm.shufflevector</tt>.
+pattern ShuffleVector :: Location -> Type -> operand -> operand -> [Int] -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.shufflevector</tt>.
+shufflevector :: MonadBlockBuilder m => Type -> Value -> Value -> [Int] -> m Value
+
+-- | A pattern for <tt>llvm.sub</tt>.
+pattern Sub :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.sub</tt>.
+sub :: MonadBlockBuilder m => Value -> Value -> m Value
+pattern InternalSwitchOpAttributes :: [Int] -> Maybe [Int] -> NamedAttributes
+
+-- | A pattern for <tt>llvm.trunc</tt>.
+pattern Trunc :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.trunc</tt>.
+trunc :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.udiv</tt>.
+pattern UDiv :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.udiv</tt>.
+udiv :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.uitofp</tt>.
+pattern UIToFP :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.uitofp</tt>.
+uitofp :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.urem</tt>.
+pattern URem :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.urem</tt>.
+urem :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>llvm.mlir.undef</tt>.
+pattern Undef :: Location -> Type -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.mlir.undef</tt>.
+mlir_undef :: MonadBlockBuilder m => Type -> m Value
+
+-- | A pattern for <tt>llvm.va_arg</tt>.
+pattern VaArg :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.va_arg</tt>.
+va_arg :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>llvm.xor</tt>.
+pattern XOr :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
 -- | A pattern for <tt>llvm.zext</tt>.
-pattern ZExt :: () => () => Location -> Type -> operand -> AbstractOperation operand
+pattern ZExt :: Location -> Type -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>llvm.zext</tt>.
-zext :: () => MonadBlockBuilder m => Type -> Value -> m Value
+zext :: MonadBlockBuilder m => Type -> Value -> m Value
 
 -- | A pattern for <tt>llvm.mlir.zero</tt>.
-pattern Zero :: () => () => Location -> Type -> AbstractOperation operand
+pattern Zero :: Location -> Type -> AbstractOperation operand
 
 -- | A builder for <tt>llvm.mlir.zero</tt>.
-mlir_zero :: () => MonadBlockBuilder m => Type -> m Value
+mlir_zero :: MonadBlockBuilder m => Type -> m Value
 instance GHC.Classes.Eq MLIR.AST.Dialect.LLVM.Type
 instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.LLVM.Type MLIR.Native.FFI.Type
 
 module MLIR.AST.Dialect.Func
 
+-- | A builder for <tt>func.return</tt>.
+return :: MonadBlockBuilder m => [Value] -> m EndOfBlock
+
 -- | A builder for <tt>func.call_indirect</tt>.
-call_indirect :: () => MonadBlockBuilder m => [Type] -> Value -> [Value] -> m Value
+call_indirect :: MonadBlockBuilder m => [Type] -> Value -> [Value] -> m Value
 
 -- | A pattern for <tt>func.return</tt>.
-pattern Return :: () => () => Location -> [operand] -> AbstractOperation operand
-
--- | A builder for <tt>func.return</tt>.
-return :: () => MonadBlockBuilder m => [Value] -> m EndOfBlock
+pattern Return :: Location -> [operand] -> AbstractOperation operand
 
 module MLIR.AST.Dialect.Arith
 
--- | A pattern for <tt>arith.addf</tt>.
-pattern AddF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.addf</tt>.
-addf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.addi</tt>.
-pattern AddI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.addi</tt>.
-addi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.addui_extended</tt>.
-pattern AddUIExtended :: () => () => Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.addui_extended</tt>.
-addui_extended :: () => MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
-
--- | A pattern for <tt>arith.andi</tt>.
-pattern AndI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.andi</tt>.
-andi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.bitcast</tt>.
-pattern Bitcast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.bitcast</tt>.
-bitcast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.ceildivsi</tt>.
-pattern CeilDivSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.ceildivsi</tt>.
-ceildivsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.ceildivui</tt>.
-pattern CeilDivUI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.ceildivui</tt>.
-ceildivui :: () => MonadBlockBuilder m => Value -> Value -> m Value
+-- | A builder for <tt>arith.select</tt>.
+select :: MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
 
 -- | A pattern for <tt>arith.constant</tt>.
-pattern Constant :: () => () => Location -> Type -> Attribute -> AbstractOperation operand
+pattern Constant :: Location -> Type -> Attribute -> AbstractOperation operand
 
--- | A builder for <tt>arith.constant</tt>.
-constant :: () => MonadBlockBuilder m => Type -> Attribute -> m Value
+-- | A builder for <tt>arith.bitcast</tt>.
+bitcast :: MonadBlockBuilder m => Type -> Value -> m Value
 
--- | A pattern for <tt>arith.divf</tt>.
-pattern DivF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.divf</tt>.
-divf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.divsi</tt>.
-pattern DivSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.divsi</tt>.
-divsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.divui</tt>.
-pattern DivUI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.divui</tt>.
-divui :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.extf</tt>.
-pattern ExtF :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.extf</tt>.
-extf :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.extsi</tt>.
-pattern ExtSI :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.extsi</tt>.
-extsi :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.extui</tt>.
-pattern ExtUI :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.extui</tt>.
-extui :: () => MonadBlockBuilder m => Type -> Value -> m Value
+-- | A pattern for <tt>arith.bitcast</tt>.
+pattern Bitcast :: Location -> Type -> operand -> AbstractOperation operand
+pattern InternalConstantOpAttributes :: Attribute -> NamedAttributes
 
 -- | A pattern for <tt>arith.fptosi</tt>.
-pattern FPToSI :: () => () => Location -> Type -> operand -> AbstractOperation operand
+pattern FPToSI :: Location -> Type -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>arith.fptosi</tt>.
-fptosi :: () => MonadBlockBuilder m => Type -> Value -> m Value
+fptosi :: MonadBlockBuilder m => Type -> Value -> m Value
 
 -- | A pattern for <tt>arith.fptoui</tt>.
-pattern FPToUI :: () => () => Location -> Type -> operand -> AbstractOperation operand
+pattern FPToUI :: Location -> Type -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>arith.fptoui</tt>.
-fptoui :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.floordivsi</tt>.
-pattern FloorDivSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.floordivsi</tt>.
-floordivsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.index_cast</tt>.
-pattern IndexCast :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.index_cast</tt>.
-index_cast :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.index_castui</tt>.
-pattern IndexCastUI :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.index_castui</tt>.
-index_castui :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.maxnumf</tt>.
-pattern MaxNumF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.maxnumf</tt>.
-maxnumf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.maxsi</tt>.
-pattern MaxSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.maxsi</tt>.
-maxsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.maxui</tt>.
-pattern MaxUI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.maxui</tt>.
-maxui :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.maximumf</tt>.
-pattern MaximumF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.maximumf</tt>.
-maximumf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.minnumf</tt>.
-pattern MinNumF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.minnumf</tt>.
-minnumf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.minsi</tt>.
-pattern MinSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.minsi</tt>.
-minsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.minui</tt>.
-pattern MinUI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.minui</tt>.
-minui :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.minimumf</tt>.
-pattern MinimumF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.minimumf</tt>.
-minimumf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.mulf</tt>.
-pattern MulF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.mulf</tt>.
-mulf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.muli</tt>.
-pattern MulI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.muli</tt>.
-muli :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.mulsi_extended</tt>.
-pattern MulSIExtended :: () => () => Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.mulsi_extended</tt>.
-mulsi_extended :: () => MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
-
--- | A pattern for <tt>arith.mului_extended</tt>.
-pattern MulUIExtended :: () => () => Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.mului_extended</tt>.
-mului_extended :: () => MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
-
--- | A pattern for <tt>arith.negf</tt>.
-pattern NegF :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.negf</tt>.
-negf :: () => MonadBlockBuilder m => Value -> m Value
-
--- | A pattern for <tt>arith.ori</tt>.
-pattern OrI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.ori</tt>.
-ori :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.remf</tt>.
-pattern RemF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.remf</tt>.
-remf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.remsi</tt>.
-pattern RemSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.remsi</tt>.
-remsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.remui</tt>.
-pattern RemUI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.remui</tt>.
-remui :: () => MonadBlockBuilder m => Value -> Value -> m Value
+fptoui :: MonadBlockBuilder m => Type -> Value -> m Value
 
 -- | A pattern for <tt>arith.sitofp</tt>.
-pattern SIToFP :: () => () => Location -> Type -> operand -> AbstractOperation operand
+pattern SIToFP :: Location -> Type -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>arith.sitofp</tt>.
-sitofp :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.shli</tt>.
-pattern ShLI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.shli</tt>.
-shli :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.shrsi</tt>.
-pattern ShRSI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.shrsi</tt>.
-shrsi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.shrui</tt>.
-pattern ShRUI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.shrui</tt>.
-shrui :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.subf</tt>.
-pattern SubF :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.subf</tt>.
-subf :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.subi</tt>.
-pattern SubI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.subi</tt>.
-subi :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A pattern for <tt>arith.truncf</tt>.
-pattern TruncF :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.truncf</tt>.
-truncf :: () => MonadBlockBuilder m => Type -> Value -> m Value
-
--- | A pattern for <tt>arith.trunci</tt>.
-pattern TruncI :: () => () => Location -> Type -> operand -> AbstractOperation operand
-
--- | A builder for <tt>arith.trunci</tt>.
-trunci :: () => MonadBlockBuilder m => Type -> Value -> m Value
+sitofp :: MonadBlockBuilder m => Type -> Value -> m Value
 
 -- | A pattern for <tt>arith.uitofp</tt>.
-pattern UIToFP :: () => () => Location -> Type -> operand -> AbstractOperation operand
+pattern UIToFP :: Location -> Type -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>arith.uitofp</tt>.
-uitofp :: () => MonadBlockBuilder m => Type -> Value -> m Value
+uitofp :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.addf</tt>.
+pattern AddF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.addf</tt>.
+addf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.addi</tt>.
+pattern AddI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.addi</tt>.
+addi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.addui_extended</tt>.
+pattern AddUIExtended :: Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.addui_extended</tt>.
+addui_extended :: MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
+
+-- | A pattern for <tt>arith.andi</tt>.
+pattern AndI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.andi</tt>.
+andi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.ceildivsi</tt>.
+pattern CeilDivSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.ceildivsi</tt>.
+ceildivsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.ceildivui</tt>.
+pattern CeilDivUI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.ceildivui</tt>.
+ceildivui :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A builder for <tt>arith.constant</tt>.
+constant :: MonadBlockBuilder m => Type -> Attribute -> m Value
+
+-- | A pattern for <tt>arith.convertf</tt>.
+pattern ConvertF :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.convertf</tt>.
+convertf :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.divf</tt>.
+pattern DivF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.divf</tt>.
+divf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.divsi</tt>.
+pattern DivSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.divsi</tt>.
+divsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.divui</tt>.
+pattern DivUI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.divui</tt>.
+divui :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.extf</tt>.
+pattern ExtF :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.extf</tt>.
+extf :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.extsi</tt>.
+pattern ExtSI :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.extsi</tt>.
+extsi :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.extui</tt>.
+pattern ExtUI :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.extui</tt>.
+extui :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.floordivsi</tt>.
+pattern FloorDivSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.floordivsi</tt>.
+floordivsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.flush_denormals</tt>.
+pattern FlushDenormals :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.flush_denormals</tt>.
+flush_denormals :: MonadBlockBuilder m => Value -> m Value
+
+-- | A pattern for <tt>arith.index_cast</tt>.
+pattern IndexCast :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.index_cast</tt>.
+index_cast :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.index_castui</tt>.
+pattern IndexCastUI :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.index_castui</tt>.
+index_castui :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.maxnumf</tt>.
+pattern MaxNumF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.maxnumf</tt>.
+maxnumf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.maxsi</tt>.
+pattern MaxSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.maxsi</tt>.
+maxsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.maxui</tt>.
+pattern MaxUI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.maxui</tt>.
+maxui :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.maximumf</tt>.
+pattern MaximumF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.maximumf</tt>.
+maximumf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.maximumnumf</tt>.
+pattern MaximumNumF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.maximumnumf</tt>.
+maximumnumf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.minnumf</tt>.
+pattern MinNumF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.minnumf</tt>.
+minnumf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.minsi</tt>.
+pattern MinSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.minsi</tt>.
+minsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.minui</tt>.
+pattern MinUI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.minui</tt>.
+minui :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.minimumf</tt>.
+pattern MinimumF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.minimumf</tt>.
+minimumf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.minimumnumf</tt>.
+pattern MinimumNumF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.minimumnumf</tt>.
+minimumnumf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.mulf</tt>.
+pattern MulF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.mulf</tt>.
+mulf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.muli</tt>.
+pattern MulI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.muli</tt>.
+muli :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.mulsi_extended</tt>.
+pattern MulSIExtended :: Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.mulsi_extended</tt>.
+mulsi_extended :: MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
+
+-- | A pattern for <tt>arith.mului_extended</tt>.
+pattern MulUIExtended :: Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.mului_extended</tt>.
+mului_extended :: MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
+
+-- | A pattern for <tt>arith.negf</tt>.
+pattern NegF :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.negf</tt>.
+negf :: MonadBlockBuilder m => Value -> m Value
+
+-- | A pattern for <tt>arith.ori</tt>.
+pattern OrI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.ori</tt>.
+ori :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.remf</tt>.
+pattern RemF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.remf</tt>.
+remf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.remsi</tt>.
+pattern RemSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.remsi</tt>.
+remsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.remui</tt>.
+pattern RemUI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.remui</tt>.
+remui :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.scaling_extf</tt>.
+pattern ScalingExtF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.scaling_extf</tt>.
+scaling_extf :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.scaling_truncf</tt>.
+pattern ScalingTruncF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.scaling_truncf</tt>.
+scaling_truncf :: MonadBlockBuilder m => Type -> Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.shli</tt>.
+pattern ShLI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.shli</tt>.
+shli :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.shrsi</tt>.
+pattern ShRSI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.shrsi</tt>.
+shrsi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.shrui</tt>.
+pattern ShRUI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.shrui</tt>.
+shrui :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.subf</tt>.
+pattern SubF :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.subf</tt>.
+subf :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.subi</tt>.
+pattern SubI :: Location -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.subi</tt>.
+subi :: MonadBlockBuilder m => Value -> Value -> m Value
+
+-- | A pattern for <tt>arith.subui_extended</tt>.
+pattern SubUIExtended :: Location -> Type -> Type -> operand -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.subui_extended</tt>.
+subui_extended :: MonadBlockBuilder m => Type -> Type -> Value -> Value -> m [Value]
+
+-- | A pattern for <tt>arith.truncf</tt>.
+pattern TruncF :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.truncf</tt>.
+truncf :: MonadBlockBuilder m => Type -> Value -> m Value
+
+-- | A pattern for <tt>arith.trunci</tt>.
+pattern TruncI :: Location -> Type -> operand -> AbstractOperation operand
+
+-- | A builder for <tt>arith.trunci</tt>.
+trunci :: MonadBlockBuilder m => Type -> Value -> m Value
 
 -- | A pattern for <tt>arith.xori</tt>.
-pattern XOrI :: () => () => Location -> Type -> operand -> operand -> AbstractOperation operand
+pattern XOrI :: Location -> Type -> operand -> operand -> AbstractOperation operand
 
 -- | A builder for <tt>arith.xori</tt>.
-xori :: () => MonadBlockBuilder m => Value -> Value -> m Value
-
--- | A builder for <tt>arith.select</tt>.
-select :: () => MonadBlockBuilder m => Type -> Value -> Value -> Value -> m Value
+xori :: MonadBlockBuilder m => Value -> Value -> m Value
 
 module MLIR.AST.Dialect.ControlFlow
 pattern Branch :: Location -> BlockName -> [Name] -> Operation
 br :: MonadBlockBuilder m => BlockName -> [Value] -> m EndOfBlock
 cond_br :: MonadBlockBuilder m => Value -> BlockName -> [Value] -> BlockName -> [Value] -> m EndOfBlock
 
--- | A pattern for <tt>cf.assert</tt>.
-pattern Assert :: () => () => Location -> operand -> ByteString -> AbstractOperation operand
-
 -- | A builder for <tt>cf.assert</tt>.
-assert :: () => MonadBlockBuilder m => Value -> ByteString -> m ()
+assert :: MonadBlockBuilder m => Value -> ByteString -> m ()
+
+-- | A pattern for <tt>cf.assert</tt>.
+pattern Assert :: Location -> operand -> ByteString -> AbstractOperation operand
+pattern OptionalDenseI32ArrayAttr :: Maybe [Int] -> Maybe Attribute
+pattern InternalSwitchOpAttributes :: [Int] -> NamedAttributes
+pattern InternalAssertOpAttributes :: ByteString -> NamedAttributes
+pattern InternalCondBranchOpAttributes :: Maybe [Int] -> NamedAttributes
 
 module MLIR.Native.Pass
+
+-- | A native MLIR pass manager instance.
+data PassManager
+
+-- | A native MLIR pass manager nested under a specific operation.
+data OpPassManager
+
+-- | A native MLIR pass instance.
+data Pass
 createPassManager :: Context -> IO PassManager
-inline_c_ffi_6989586621679492018 :: Context -> IO PassManager
+
+-- | Create a pass manager anchored on operations with the given name (e.g.
+--   <tt>"builtin.module"</tt> or <tt>"func.func"</tt>).
+createPassManagerOnOperation :: Context -> ByteString -> IO PassManager
 destroyPassManager :: PassManager -> IO ()
-inline_c_ffi_6989586621679492027 :: PassManager -> IO ()
 withPassManager :: Context -> (PassManager -> IO a) -> IO a
+
+-- | Run an action with a pass manager anchored on operations with the
+--   given name, destroying it afterwards.
+withPassManagerOnOperation :: Context -> ByteString -> (PassManager -> IO a) -> IO a
 runPasses :: PassManager -> Operation -> IO LogicalResult
-inline_c_ffi_6989586621679492040 :: PassManager -> Operation -> IO LogicalResult
+
+-- | Add a pass to the top level of the pass manager, transferring
+--   ownership.
+addOwnedPass :: PassManager -> Pass -> IO ()
+
+-- | Register all upstream MLIR passes in the global registry, so that they
+--   can be referenced from textual pipelines. Safe to call more than once.
+registerAllPasses :: IO ()
+
+-- | View the top level of a pass manager as an <a>OpPassManager</a>.
+passManagerAsOpPassManager :: PassManager -> IO OpPassManager
+
+-- | Returns the pass manager nested under the top level for operations
+--   with the given name, creating it if necessary.
+getNestedPassManager :: PassManager -> ByteString -> IO OpPassManager
+
+-- | Like <a>getNestedPassManager</a>, but nests under an
+--   <a>OpPassManager</a>.
+getNestedOpPassManager :: OpPassManager -> ByteString -> IO OpPassManager
+
+-- | Add a pass to an <a>OpPassManager</a>, transferring ownership.
+addOwnedPassToOpPassManager :: OpPassManager -> Pass -> IO ()
+
+-- | Append the passes of a textual pipeline (e.g.
+--   <tt>"canonicalize,cse"</tt> or <tt>"func.func(canonicalize)"</tt>) to
+--   the pass manager. On failure, returns the error message produced by
+--   the pipeline parser.
+addPipeline :: OpPassManager -> ByteString -> IO (Either ByteString ())
+
+-- | Parse a full textual pipeline anchored on the pass manager operation
+--   (e.g. <tt>"builtin.module(func.func(canonicalize,cse))"</tt>) and add
+--   it to the pass manager. On failure, returns the error message.
+parsePipeline :: OpPassManager -> ByteString -> IO (Either ByteString ())
+
+-- | Render the pipeline held by the pass manager in textual form.
+showPipeline :: OpPassManager -> IO ByteString
+
+-- | Enable or disable verification of the IR after each pass (on by
+--   default).
+enableVerifier :: PassManager -> Bool -> IO ()
+
+-- | Report pass timing to standard error when the pass manager is
+--   destroyed.
+enableTiming :: PassManager -> IO ()
+
+-- | How pass statistics are displayed.
+data PassDisplayMode
+DisplayList :: PassDisplayMode
+DisplayPipeline :: PassDisplayMode
+
+-- | Report pass statistics to standard error when the pass manager is
+--   destroyed.
+enableStatistics :: PassManager -> PassDisplayMode -> IO ()
+
+-- | Options for <a>enableIRPrinting</a>.
+data IRPrintingConfig
+IRPrintingConfig :: Bool -> Bool -> Bool -> Bool -> Bool -> IRPrintingConfig
+[printBeforeAll] :: IRPrintingConfig -> Bool
+[printAfterAll] :: IRPrintingConfig -> Bool
+[printModuleScope] :: IRPrintingConfig -> Bool
+[printAfterOnlyOnChange] :: IRPrintingConfig -> Bool
+[printAfterOnlyOnFailure] :: IRPrintingConfig -> Bool
+
+-- | Print the IR after every pass, without module scope.
+defaultIRPrintingConfig :: IRPrintingConfig
+
+-- | Print the IR to standard error around passes.
+enableIRPrinting :: PassManager -> IRPrintingConfig -> IO ()
+
+-- | A handle to a running external pass, used to signal pass failure.
+data ExternalPass
+
+-- | A pass implemented in Haskell.
+data ExternalPassSpec
+ExternalPassSpec :: ByteString -> ByteString -> ByteString -> Maybe ByteString -> [DialectHandle] -> (Operation -> ExternalPass -> IO ()) -> ExternalPassSpec
+
+-- | Human-readable name of the pass.
+[passName] :: ExternalPassSpec -> ByteString
+
+-- | Command-line style argument, as shown in printed pipelines.
+[passArgument] :: ExternalPassSpec -> ByteString
+[passDescription] :: ExternalPassSpec -> ByteString
+
+-- | Name of the operation the pass runs on, or <a>Nothing</a> for any
+--   operation. Because MLIR stores a non-owning reference to this name,
+--   each distinct non-empty name is interned once for the lifetime of the
+--   process.
+[passOpName] :: ExternalPassSpec -> Maybe ByteString
+
+-- | Dialects whose operations the pass may create.
+[passDependentDialects] :: ExternalPassSpec -> [DialectHandle]
+
+-- | Run the pass on an operation. Call <a>signalPassFailure</a> to fail.
+[passRun] :: ExternalPassSpec -> Operation -> ExternalPass -> IO ()
+
+-- | A pass with the given argument (also used as its name) that runs on
+--   any operation.
+externalPass :: ByteString -> (Operation -> ExternalPass -> IO ()) -> ExternalPassSpec
+
+-- | Mark the currently running external pass as failed.
+signalPassFailure :: ExternalPass -> IO ()
+
+-- | Create a pass with a freshly allocated <a>TypeID</a>. Ownership must
+--   be transferred to a pass manager with <a>addOwnedPass</a> or
+--   <a>addOwnedPassToOpPassManager</a> (MLIR's C API provides no
+--   standalone pass destructor).
+--   
+--   The run callback may be invoked concurrently on several operations,
+--   and from threads not created by the Haskell runtime, when the context
+--   has multithreading enabled (see <a>enableMultithreading</a>). If it
+--   throws, an error diagnostic with the exception message is emitted at
+--   the operation's location and the pass fails.
+createExternalPass :: ExternalPassSpec -> IO Pass
+
+-- | Like <a>createExternalPass</a>, but with an explicit pass
+--   <a>TypeID</a>. Instances sharing a <a>TypeID</a> are considered the
+--   same pass by MLIR.
+createExternalPassWithTypeID :: TypeID -> ExternalPassSpec -> IO Pass
+
+-- | A native MLIR type identifier.
+data TypeID
+
+-- | An allocator of unique <a>TypeID</a>s.
+data TypeIDAllocator
+
+-- | Allocate a new unique <a>TypeID</a>. It remains valid until the
+--   allocator is destroyed.
+allocateTypeID :: TypeIDAllocator -> IO TypeID
+
+-- | Run an action with a <a>TypeIDAllocator</a>. All <a>TypeID</a>s
+--   allocated from it (and passes using them) must not be used after it is
+--   destroyed.
+withTypeIDAllocator :: (TypeIDAllocator -> IO a) -> IO a
+
+-- | A handle used to register or load a dialect.
+data DialectHandle
+
+-- | Dialect handles commonly needed as <a>passDependentDialects</a>.
+arithDialectHandle :: DialectHandle
+
+-- | Dialect handles commonly needed as <a>passDependentDialects</a>.
+funcDialectHandle :: DialectHandle
+
+-- | Dialect handles commonly needed as <a>passDependentDialects</a>.
+llvmDialectHandle :: DialectHandle
+
+-- | Dialect handles commonly needed as <a>passDependentDialects</a>.
+memrefDialectHandle :: DialectHandle
+
+-- | Dialect handles commonly needed as <a>passDependentDialects</a>.
+scfDialectHandle :: DialectHandle
 addConvertMemRefToLLVMPass :: PassManager -> IO ()
-inline_c_ffi_6989586621679492049 :: PassManager -> IO ()
 addConvertArithToLLVMPass :: PassManager -> IO ()
-inline_c_ffi_6989586621679492058 :: PassManager -> IO ()
 addConvertControlFlowToLLVMPass :: PassManager -> IO ()
-inline_c_ffi_6989586621679492067 :: PassManager -> IO ()
 addConvertFuncToLLVMPass :: PassManager -> IO ()
-inline_c_ffi_6989586621679492076 :: PassManager -> IO ()
+addConvertUBToLLVMPass :: PassManager -> IO ()
 addConvertVectorToLLVMPass :: PassManager -> IO ()
-inline_c_ffi_6989586621679492085 :: PassManager -> IO ()
 addConvertReconcileUnrealizedCastsPass :: PassManager -> IO ()
-inline_c_ffi_6989586621679492094 :: PassManager -> IO ()
+instance GHC.Classes.Eq MLIR.Native.Pass.IRPrintingConfig
+instance GHC.Classes.Eq MLIR.Native.Pass.PassDisplayMode
+instance GHC.Show.Show MLIR.Native.Pass.IRPrintingConfig
+instance GHC.Show.Show MLIR.Native.Pass.PassDisplayMode
+
+
+-- | Rewrite patterns implemented in Haskell, pattern sets and the greedy
+--   pattern rewrite driver.
+--   
+--   <pre>
+--   addToMul :: RewritePattern
+--   addToMul = rewritePattern "arith.addi" \op rewriter -&gt; do
+--     ...
+--     replaceOpWithOperation rewriter op newOp
+--     return Success
+--   
+--   withFrozenPatterns ctx [addToMul] \patterns -&gt;
+--     applyPatternsGreedily moduleOp patterns defaultGreedyConfig
+--   </pre>
+--   
+--   Exceptions thrown by a pattern make it fail to match, stop all further
+--   Haskell callbacks of the pattern set, and are rethrown by the driver
+--   function once MLIR returns.
+module MLIR.Native.Rewrite
+
+-- | A rewrite pattern implemented in Haskell, rooted at a single operation
+--   name (like <tt>mlir::OpRewritePattern</tt>).
+data RewritePattern
+RewritePattern :: ByteString -> Int -> [ByteString] -> (Operation -> PatternRewriter -> IO LogicalResult) -> RewritePattern
+
+-- | Name of the operations the pattern applies to, e.g.
+--   <tt>"arith.addi"</tt>.
+[patternRootName] :: RewritePattern -> ByteString
+
+-- | Patterns with a higher benefit are tried first.
+[patternBenefit] :: RewritePattern -> Int
+
+-- | Names of operations the pattern may create (used by some drivers).
+[patternGeneratedOps] :: RewritePattern -> [ByteString]
+
+-- | Return <a>Failure</a> without modifying the IR if the pattern does not
+--   apply. All IR changes must go through the <a>PatternRewriter</a>.
+[patternMatchAndRewrite] :: RewritePattern -> Operation -> PatternRewriter -> IO LogicalResult
+
+-- | A pattern with benefit 1 and no declared generated operations.
+rewritePattern :: ByteString -> (Operation -> PatternRewriter -> IO LogicalResult) -> RewritePattern
+
+-- | A mutable set of rewrite patterns.
+data RewritePatternSet
+
+-- | Create an empty pattern set.
+createRewritePatternSet :: Context -> IO RewritePatternSet
+
+-- | Destroy a pattern set that has not been frozen.
+destroyRewritePatternSet :: RewritePatternSet -> IO ()
+
+-- | Add a Haskell pattern to the set.
+addRewritePattern :: RewritePatternSet -> RewritePattern -> IO ()
+
+-- | An immutable, optimized set of rewrite patterns ready to be applied.
+data FrozenRewritePatternSet
+
+-- | Freeze the patterns. The original set is consumed and must not be used
+--   or destroyed afterwards.
+freezeRewritePatternSet :: RewritePatternSet -> IO FrozenRewritePatternSet
+
+-- | Destroy a frozen pattern set, releasing all its patterns.
+destroyFrozenRewritePatternSet :: FrozenRewritePatternSet -> IO ()
+
+-- | Populate a fresh pattern set, freeze it, and run an action with it.
+withFrozenPatternSet :: Context -> (RewritePatternSet -> IO ()) -> (FrozenRewritePatternSet -> IO a) -> IO a
+
+-- | Run an action with a frozen set of Haskell patterns.
+withFrozenPatterns :: Context -> [RewritePattern] -> (FrozenRewritePatternSet -> IO a) -> IO a
+
+-- | Create a pattern set from the PDL patterns (<tt>pdl.pattern</tt>
+--   operations) in a module. The module is consumed: it is owned by the
+--   pattern set from now on and must not be destroyed by the caller.
+--   Haskell patterns can be added to the resulting set as usual.
+createPDLPatternSet :: Module -> IO RewritePatternSet
+
+-- | Freeze the PDL patterns defined in a module and run an action with
+--   them, destroying the frozen set afterwards. The module is consumed (do
+--   not pair with <a>withParsedModule</a>).
+withFrozenPDLPatterns :: Module -> (FrozenRewritePatternSet -> IO a) -> IO a
+
+-- | Configuration of <a>applyPatternsGreedily</a>. <a>Nothing</a> keeps
+--   the MLIR default for that option.
+data GreedyConfig
+GreedyConfig :: Maybe Int -> Maybe Int -> Maybe Bool -> Maybe Bool -> Maybe Strictness -> Maybe RegionSimplificationLevel -> Maybe Bool -> GreedyConfig
+[maxIterations] :: GreedyConfig -> Maybe Int
+[maxNumRewrites] :: GreedyConfig -> Maybe Int
+[useTopDownTraversal] :: GreedyConfig -> Maybe Bool
+[enableFolding] :: GreedyConfig -> Maybe Bool
+[strictness] :: GreedyConfig -> Maybe Strictness
+[regionSimplification] :: GreedyConfig -> Maybe RegionSimplificationLevel
+[enableConstantCSE] :: GreedyConfig -> Maybe Bool
+
+-- | Which operations the greedy driver may rewrite.
+data Strictness
+
+-- | Any operation, including newly created ones.
+AnyOp :: Strictness
+
+-- | Pre-existing operations and ones created by patterns.
+ExistingAndNewOps :: Strictness
+
+-- | Only operations that existed when the driver started.
+ExistingOps :: Strictness
+
+-- | How aggressively regions are simplified after rewriting.
+data RegionSimplificationLevel
+SimplifyDisabled :: RegionSimplificationLevel
+SimplifyNormal :: RegionSimplificationLevel
+SimplifyAggressive :: RegionSimplificationLevel
+
+-- | Use the MLIR defaults for every option.
+defaultGreedyConfig :: GreedyConfig
+
+-- | Apply the patterns (and fold operations) in all regions nested under
+--   the operation until a fixpoint is reached. Returns <a>Failure</a> if
+--   the rewrite did not converge within the configured limits.
+applyPatternsGreedily :: Operation -> FrozenRewritePatternSet -> GreedyConfig -> IO LogicalResult
+
+-- | Apply the patterns in a single post-order walk, without folding or
+--   iterating to a fixpoint.
+walkAndApplyPatterns :: Operation -> FrozenRewritePatternSet -> IO ()
+
+-- | Transfer ownership of a native pattern to the set.
+addRawRewritePattern :: RewritePatternSet -> RawRewritePattern -> IO ()
+
+-- | The underlying native frozen pattern set.
+frozenRawSet :: FrozenRewritePatternSet -> RawFrozenRewritePatternSet
+
+-- | Slots checked for pending exceptions after applying the patterns.
+frozenErrorSlots :: FrozenRewritePatternSet -> [ErrorSlot]
+
+-- | Receives exceptions thrown by Haskell patterns in this set.
+patternSetErrorSlot :: RewritePatternSet -> ErrorSlot
+
+-- | Register an additional error slot whose exceptions should be rethrown
+--   by drivers applying this set (used by the conversion bindings).
+addPatternSetErrorSlot :: RewritePatternSet -> ErrorSlot -> IO ()
+
+-- | The underlying native pattern set.
+rawPatternSet :: RewritePatternSet -> RawRewritePatternSet
+
+-- | Marshal a list of <a>ByteString</a>s to parallel pointer and length
+--   arrays for C <tt>MlirStringRef</tt> construction.
+withStrings :: [ByteString] -> ContT r IO (CIntPtr, Ptr (Ptr CChar), Ptr CSize)
+instance GHC.Enum.Bounded MLIR.Native.Rewrite.RegionSimplificationLevel
+instance GHC.Enum.Bounded MLIR.Native.Rewrite.Strictness
+instance GHC.Enum.Enum MLIR.Native.Rewrite.RegionSimplificationLevel
+instance GHC.Enum.Enum MLIR.Native.Rewrite.Strictness
+instance GHC.Classes.Eq MLIR.Native.Rewrite.GreedyConfig
+instance GHC.Classes.Eq MLIR.Native.Rewrite.RegionSimplificationLevel
+instance GHC.Classes.Eq MLIR.Native.Rewrite.Strictness
+instance GHC.Show.Show MLIR.Native.Rewrite.GreedyConfig
+instance GHC.Show.Show MLIR.Native.Rewrite.RegionSimplificationLevel
+instance GHC.Show.Show MLIR.Native.Rewrite.Strictness
+
+
+-- | Bindings to the MLIR dialect conversion framework: conversion targets
+--   with static and dynamic legality, type converters with
+--   materializations, and conversion patterns implemented in Haskell.
+--   
+--   Conversion patterns are added to an ordinary <a>RewritePatternSet</a>
+--   and applied with <a>applyPartialConversion</a> or
+--   <a>applyFullConversion</a>.
+--   
+--   A <a>TypeConverter</a> must outlive every pattern set containing
+--   patterns that use it, and a <a>ConversionTarget</a> must outlive the
+--   conversion it is used in. Exceptions thrown by any of the Haskell
+--   callbacks are rethrown by the conversion driver function once MLIR
+--   returns.
+module MLIR.Native.Conversion
+
+-- | Describes which operations are legal after a conversion.
+data ConversionTarget
+
+-- | The legality of an operation, as decided by a dynamic legality
+--   callback.
+data Legality
+Legal :: Legality
+Illegal :: Legality
+NoOpinion :: Legality
+
+-- | Create a conversion target with no legality rules.
+createConversionTarget :: Context -> IO ConversionTarget
+
+-- | Destroy a conversion target and release its callbacks.
+destroyConversionTarget :: ConversionTarget -> IO ()
+
+-- | Run an action with a fresh conversion target.
+withConversionTarget :: Context -> (ConversionTarget -> IO a) -> IO a
+
+-- | Mark operations with the given name as legal.
+addLegalOp :: ConversionTarget -> ByteString -> IO ()
+
+-- | Mark operations with the given name as illegal.
+addIllegalOp :: ConversionTarget -> ByteString -> IO ()
+
+-- | Mark all operations of the dialect with the given namespace as legal.
+addLegalDialect :: ConversionTarget -> ByteString -> IO ()
+
+-- | Mark all operations of the dialect with the given namespace as
+--   illegal.
+addIllegalDialect :: ConversionTarget -> ByteString -> IO ()
+
+-- | Decide the legality of operations with the given name per instance.
+addDynamicallyLegalOp :: ConversionTarget -> ByteString -> (Operation -> IO Legality) -> IO ()
+
+-- | Decide the legality of operations of the given dialect per instance.
+addDynamicallyLegalDialect :: ConversionTarget -> ByteString -> (Operation -> IO Legality) -> IO ()
+
+-- | Treat operations nested in (legal) operations with the given name as
+--   legal. The optional callback restricts this to some instances.
+markOpRecursivelyLegal :: ConversionTarget -> ByteString -> Maybe (Operation -> IO Legality) -> IO ()
+
+-- | Decide the legality of operations not covered by any other rule.
+markUnknownOpDynamicallyLegal :: ConversionTarget -> (Operation -> IO Legality) -> IO ()
+
+-- | Converts types during a dialect conversion.
+data TypeConverter
+
+-- | The outcome of a type conversion function.
+data TypeConversion a
+
+-- | The type converts to the given result.
+Converted :: a -> TypeConversion a
+
+-- | The type cannot be converted; stop trying.
+ConversionFailed :: TypeConversion a
+
+-- | Let the next registered conversion decide.
+Declined :: TypeConversion a
+
+-- | Create a type converter with no conversions.
+createTypeConverter :: IO TypeConverter
+
+-- | Destroy a type converter and release its callbacks.
+destroyTypeConverter :: TypeConverter -> IO ()
+
+-- | Run an action with a fresh type converter.
+withTypeConverter :: (TypeConverter -> IO a) -> IO a
+
+-- | Register a 1:1 type conversion. Conversions registered later are tried
+--   first.
+addTypeConversion :: TypeConverter -> (Type -> IO (TypeConversion Type)) -> IO ()
+
+-- | Register a 1:N type conversion (an empty list erases the type).
+addTypeConversion1ToN :: TypeConverter -> (Type -> IO (TypeConversion [Type])) -> IO ()
+
+-- | Convert a type to exactly one type. Returns <a>Nothing</a> on failure
+--   or if the type converts to zero or several types.
+convertType :: TypeConverter -> Type -> IO (Maybe Type)
+
+-- | Register a function that converts values of converted types back to an
+--   original type (<tt>rewriter outputType inputs location</tt>). Create
+--   operations with the rewriter; return <a>Nothing</a> if not applicable.
+addSourceMaterialization :: TypeConverter -> (RewriterBase -> Type -> [Value] -> Location -> IO (Maybe Value)) -> IO ()
+
+-- | Register a function that converts values to a converted type
+--   (<tt>rewriter outputType inputs location originalType</tt>).
+addTargetMaterialization :: TypeConverter -> (RewriterBase -> Type -> [Value] -> Location -> Maybe Type -> IO (Maybe Value)) -> IO ()
+
+-- | A native MLIR conversion pattern rewriter, passed to conversion
+--   pattern callbacks.
+data ConversionPatternRewriter
+
+-- | A conversion pattern implemented in Haskell (like
+--   <tt>mlir::OpConversionPattern</tt>).
+data ConversionPattern
+ConversionPattern :: ByteString -> Int -> [ByteString] -> (Operation -> [Value] -> ConversionPatternRewriter -> IO LogicalResult) -> ConversionPattern
+[convRootName] :: ConversionPattern -> ByteString
+[convBenefit] :: ConversionPattern -> Int
+[convGeneratedOps] :: ConversionPattern -> [ByteString]
+
+-- | Receives the operation and its operands already converted by the type
+--   converter. All IR changes must go through the rewriter.
+[convMatchAndRewrite] :: ConversionPattern -> Operation -> [Value] -> ConversionPatternRewriter -> IO LogicalResult
+
+-- | A conversion pattern with benefit 1 and no declared generated
+--   operations.
+conversionPattern :: ByteString -> (Operation -> [Value] -> ConversionPatternRewriter -> IO LogicalResult) -> ConversionPattern
+
+-- | Add a conversion pattern using the given type converter to the set.
+addConversionPattern :: RewritePatternSet -> TypeConverter -> ConversionPattern -> IO ()
+
+-- | Convert the block argument types of all blocks in the region.
+convertRegionTypes :: ConversionPatternRewriter -> Region -> TypeConverter -> IO LogicalResult
+
+-- | Configuration of the conversion driver. <a>Nothing</a> keeps the MLIR
+--   default.
+data ConversionConfig
+ConversionConfig :: Maybe FoldingMode -> Maybe Bool -> ConversionConfig
+[foldingMode] :: ConversionConfig -> Maybe FoldingMode
+[buildMaterializations] :: ConversionConfig -> Maybe Bool
+
+-- | When the conversion driver tries to fold operations.
+data FoldingMode
+FoldNever :: FoldingMode
+FoldBeforePatterns :: FoldingMode
+FoldAfterPatterns :: FoldingMode
+
+-- | Use the MLIR defaults for every option.
+defaultConversionConfig :: ConversionConfig
+
+-- | Convert the operations nested in the given one that the target deems
+--   illegal, leaving operations without a matching pattern untouched.
+applyPartialConversion :: Operation -> ConversionTarget -> FrozenRewritePatternSet -> ConversionConfig -> IO LogicalResult
+
+-- | Convert all operations nested in the given one; fails if any operation
+--   remains illegal or is not explicitly legal.
+applyFullConversion :: Operation -> ConversionTarget -> FrozenRewritePatternSet -> ConversionConfig -> IO LogicalResult
+instance GHC.Enum.Bounded MLIR.Native.Conversion.FoldingMode
+instance GHC.Enum.Bounded MLIR.Native.Conversion.Legality
+instance GHC.Enum.Enum MLIR.Native.Conversion.FoldingMode
+instance GHC.Enum.Enum MLIR.Native.Conversion.Legality
+instance GHC.Classes.Eq MLIR.Native.Conversion.ConversionConfig
+instance GHC.Classes.Eq MLIR.Native.Conversion.FoldingMode
+instance GHC.Classes.Eq MLIR.Native.Conversion.Legality
+instance GHC.Classes.Eq a => GHC.Classes.Eq (MLIR.Native.Conversion.TypeConversion a)
+instance GHC.Show.Show MLIR.Native.Conversion.ConversionConfig
+instance GHC.Show.Show MLIR.Native.Conversion.FoldingMode
+instance GHC.Show.Show MLIR.Native.Conversion.Legality
+instance GHC.Show.Show a => GHC.Show.Show (MLIR.Native.Conversion.TypeConversion a)
+
+
+-- | Bindings to <tt>mlir::RewriterBase</tt>, the IR mutation interface
+--   used by rewrite patterns, conversion patterns and standalone IR
+--   rewriters.
+--   
+--   All mutations performed from inside a pattern must go through the
+--   rewriter passed to the pattern, so that the driver is notified of
+--   every change.
+module MLIR.Native.Rewriter
+
+-- | A native MLIR rewriter (<tt>mlir::RewriterBase</tt>).
+data RewriterBase
+
+-- | A native MLIR pattern rewriter, passed to rewrite pattern callbacks.
+data PatternRewriter
+
+-- | Types that can be used as a <a>RewriterBase</a>.
+class IsRewriter r
+
+-- | View the rewriter through the generic <a>RewriterBase</a> interface.
+asRewriterBase :: IsRewriter r => r -> IO RewriterBase
+
+-- | Create a standalone rewriter (<tt>mlir::IRRewriter</tt>) with no
+--   insertion point.
+createIRRewriter :: Context -> IO RewriterBase
+
+-- | Create a standalone rewriter with its insertion point set before the
+--   given operation.
+createIRRewriterAt :: Operation -> IO RewriterBase
+
+-- | Destroy a rewriter created with <a>createIRRewriter</a> or
+--   <a>createIRRewriterAt</a>.
+destroyIRRewriter :: RewriterBase -> IO ()
+
+-- | Run an action with a fresh standalone rewriter.
+withIRRewriter :: Context -> (RewriterBase -> IO a) -> IO a
+
+-- | Returns the context the rewriter operates in.
+getRewriterContext :: IsRewriter r => r -> IO Context
+
+-- | Insert new operations right before the given operation.
+setInsertionPointBefore :: IsRewriter r => r -> Operation -> IO ()
+
+-- | Insert new operations right after the given operation.
+setInsertionPointAfter :: IsRewriter r => r -> Operation -> IO ()
+
+-- | Insert new operations right after the definition of the given value.
+setInsertionPointAfterValue :: IsRewriter r => r -> Value -> IO ()
+
+-- | Insert new operations at the start of the block.
+setInsertionPointToStart :: IsRewriter r => r -> Block -> IO ()
+
+-- | Insert new operations at the end of the block.
+setInsertionPointToEnd :: IsRewriter r => r -> Block -> IO ()
+
+-- | Unset the insertion point.
+clearInsertionPoint :: IsRewriter r => r -> IO ()
+
+-- | Returns the block new operations are inserted into, if any.
+getInsertionBlock :: IsRewriter r => r -> IO (Maybe Block)
+
+-- | Run an action and restore the insertion point afterwards, even if the
+--   action throws. The saved block and the operation following the
+--   insertion point (if any) must not be erased while the action runs.
+withInsertionPoint :: IsRewriter r => r -> IO a -> IO a
+
+-- | Insert a detached operation at the current insertion point. The
+--   rewriter takes ownership of it.
+insertOperation :: IsRewriter r => r -> Operation -> IO Operation
+
+-- | Clone an operation (including its regions) at the current insertion
+--   point.
+cloneOperationAt :: IsRewriter r => r -> Operation -> IO Operation
+
+-- | Replace all results of the operation with the given values and erase
+--   it.
+replaceOpWithValues :: IsRewriter r => r -> Operation -> [Value] -> IO ()
+
+-- | Replace the results of the operation with the results of another one
+--   and erase it.
+replaceOpWithOperation :: IsRewriter r => r -> Operation -> Operation -> IO ()
+
+-- | <tt>replaceAllUsesWith rw from to</tt> makes every user of
+--   <tt>from</tt> use <tt>to</tt>.
+replaceAllUsesWith :: IsRewriter r => r -> Value -> Value -> IO ()
+
+-- | Erase an operation that has no remaining uses.
+eraseOp :: IsRewriter r => r -> Operation -> IO ()
+
+-- | Erase a block and all operations in it.
+eraseBlock :: IsRewriter r => r -> Block -> IO ()
+
+-- | <tt>moveOpBefore rw op existing</tt> moves <tt>op</tt> right before
+--   <tt>existing</tt>.
+moveOpBefore :: IsRewriter r => r -> Operation -> Operation -> IO ()
+
+-- | <tt>moveOpAfter rw op existing</tt> moves <tt>op</tt> right after
+--   <tt>existing</tt>.
+moveOpAfter :: IsRewriter r => r -> Operation -> Operation -> IO ()
+
+-- | Modify an operation in place (e.g. its operands or attributes),
+--   notifying the rewriter. The modification is cancelled if the action
+--   throws.
+modifyOpInPlace :: IsRewriter r => r -> Operation -> IO a -> IO a
+instance MLIR.Native.Rewriter.IsRewriter MLIR.Native.FFI.ConversionPatternRewriter
+instance MLIR.Native.Rewriter.IsRewriter MLIR.Native.FFI.PatternRewriter
+instance MLIR.Native.Rewriter.IsRewriter MLIR.Native.FFI.RewriterBase

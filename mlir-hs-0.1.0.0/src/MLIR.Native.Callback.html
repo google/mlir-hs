@@ -1,0 +1,523 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" type="text/css" href="style.css" /><script type="text/javascript" src="highlight.js"></script></head><body><pre><span class="hs-comment">-- Copyright 2026 Google LLC</span><span>
+</span><span id="line-2"></span><span class="hs-comment">--</span><span>
+</span><span id="line-3"></span><span class="hs-comment">-- Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span><span>
+</span><span id="line-4"></span><span class="hs-comment">-- you may not use this file except in compliance with the License.</span><span>
+</span><span id="line-5"></span><span class="hs-comment">-- You may obtain a copy of the License at</span><span>
+</span><span id="line-6"></span><span class="hs-comment">--</span><span>
+</span><span id="line-7"></span><span class="hs-comment">--      http://www.apache.org/licenses/LICENSE-2.0</span><span>
+</span><span id="line-8"></span><span class="hs-comment">--</span><span>
+</span><span id="line-9"></span><span class="hs-comment">-- Unless required by applicable law or agreed to in writing, software</span><span>
+</span><span id="line-10"></span><span class="hs-comment">-- distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span><span>
+</span><span id="line-11"></span><span class="hs-comment">-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span><span>
+</span><span id="line-12"></span><span class="hs-comment">-- See the License for the specific language governing permissions and</span><span>
+</span><span id="line-13"></span><span class="hs-comment">-- limitations under the License.</span><span>
+</span><span id="line-14"></span><span>
+</span><span id="line-15"></span><span class="hs-pragma">{-# OPTIONS_HADDOCK hide #-}</span><span>
+</span><span id="line-16"></span><span class="annot"><span class="hs-comment">{-|
+Plumbing for calling Haskell code from MLIR C API callbacks.
+
+Every callback registered with MLIR receives a 'StablePtr' to a Haskell
+closure as its @userData@. A small set of statically defined C trampolines
+(declared in 'callbackDecls') adapts each C callback signature to one of the
+few closure shapes below and calls into Haskell through a @foreign export@.
+Whenever MLIR owns the callback (patterns, passes, diagnostic handlers), the
+'StablePtr' is released by MLIR through @HaskellMlirFreeUserData@.
+
+Haskell exceptions must never unwind through C++ frames, so closures are
+wrapped with 'guarded', which records the first exception in an t'ErrorSlot'
+and returns a fallback value to MLIR. The driver that triggered the callback
+then rethrows it with 'rethrowPending'.
+-}</span></span><span>
+</span><span id="line-31"></span><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">MLIR.Native.Callback</span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-32"></span><span>
+</span><span id="line-33"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Ptr</span></span><span>
+</span><span id="line-34"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.StablePtr</span></span><span>
+</span><span id="line-35"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Language.C.Inline</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">C</span></span><span>
+</span><span id="line-36"></span><span>
+</span><span id="line-37"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Exception</span></span><span>
+</span><span id="line-38"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-operator">(&gt;=&gt;)</span></span><span class="hs-special">)</span><span>
+</span><span id="line-39"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.IORef</span></span><span>
+</span><span id="line-40"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Maybe</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier">catMaybes</span></span><span class="hs-special">)</span><span>
+</span><span id="line-41"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Text.RawString.QQ</span></span><span>
+</span><span id="line-42"></span><span>
+</span><span id="line-43"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html"><span class="hs-identifier">MLIR.Native.FFI</span></a></span><span>
+</span><span id="line-44"></span><span>
+</span><span id="line-45"></span><span class="hs-identifier">C.context</span><span> </span><span class="hs-operator">$</span><span> </span><span class="hs-identifier">C.baseCtx</span><span> </span><span class="hs-operator">&lt;&gt;</span><span> </span><span class="hs-identifier">mlirCtx</span><span>
+</span><span id="line-46"></span><span>
+</span><span id="line-47"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/IR.h&quot;</span><span>
+</span><span id="line-48"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/Diagnostics.h&quot;</span><span>
+</span><span id="line-49"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/Pass.h&quot;</span><span>
+</span><span id="line-50"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/Rewrite.h&quot;</span><span>
+</span><span id="line-51"></span><span>
+</span><span id="line-52"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-53"></span><span class="hs-comment">-- Closure shapes</span><span>
+</span><span id="line-54"></span><span>
+</span><span id="line-55"></span><span class="annot"><span class="hs-comment">-- | A callback taking a single pointer argument.</span></span><span>
+</span><span id="line-56"></span><span class="hs-keyword">type</span><span> </span><span id="Callback1"><span class="annot"><a href="MLIR.Native.Callback.html#Callback1"><span class="hs-identifier hs-var">Callback1</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-57"></span><span class="annot"><span class="hs-comment">-- | A callback taking two pointer arguments.</span></span><span>
+</span><span id="line-58"></span><span class="hs-keyword">type</span><span> </span><span id="Callback2"><span class="annot"><a href="MLIR.Native.Callback.html#Callback2"><span class="hs-identifier hs-var">Callback2</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-59"></span><span class="annot"><span class="hs-comment">-- | A conversion pattern callback: operation, operand count, operands, rewriter.</span></span><span>
+</span><span id="line-60"></span><span class="hs-keyword">type</span><span> </span><span id="CallbackConversion"><span class="annot"><a href="MLIR.Native.Callback.html#CallbackConversion"><span class="hs-identifier hs-var">CallbackConversion</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-61"></span><span class="hs-comment">-- | A materialization callback: rewriter, output type, input count, inputs,</span><span>
+</span><span id="line-62"></span><span class="hs-comment">-- location and (possibly null) original type. Returns a value or null.</span><span>
+</span><span id="line-63"></span><span class="hs-keyword">type</span><span> </span><span id="CallbackMaterialization"><span class="annot"><a href="MLIR.Native.Callback.html#CallbackMaterialization"><span class="hs-identifier hs-var">CallbackMaterialization</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-64"></span><span>  </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-65"></span><span>
+</span><span id="line-66"></span><span class="annot"><a href="MLIR.Native.Callback.html#callback1"><span class="hs-identifier hs-type">callback1</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback1"><span class="hs-identifier hs-type">Callback1</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-67"></span><span id="callback1"><span class="annot"><span class="annottext">callback1 :: StablePtr Callback1 -&gt; Callback1
+</span><a href="MLIR.Native.Callback.html#callback1"><span class="hs-identifier hs-var hs-var">callback1</span></a></span></span><span> </span><span id="local-6989586621679669947"><span class="annot"><span class="annottext">StablePtr Callback1
+</span><a href="#local-6989586621679669947"><span class="hs-identifier hs-var">sp</span></a></span></span><span> </span><span id="local-6989586621679669948"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669948"><span class="hs-identifier hs-var">a</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StablePtr Callback1 -&gt; IO Callback1
+forall a. StablePtr a -&gt; IO a
+</span><span class="hs-identifier hs-var">deRefStablePtr</span></span><span> </span><span class="annot"><span class="annottext">StablePtr Callback1
+</span><a href="#local-6989586621679669947"><span class="hs-identifier hs-var">sp</span></a></span><span> </span><span class="annot"><span class="annottext">IO Callback1 -&gt; (Callback1 -&gt; IO CInt) -&gt; IO CInt
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679669950"><span class="annot"><span class="annottext">Callback1
+</span><a href="#local-6989586621679669950"><span class="hs-identifier hs-var">f</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Callback1
+</span><a href="#local-6989586621679669950"><span class="hs-identifier hs-var">f</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669948"><span class="hs-identifier hs-var">a</span></a></span><span>
+</span><span id="line-68"></span><span>
+</span><span id="line-69"></span><span class="annot"><a href="MLIR.Native.Callback.html#callback2"><span class="hs-identifier hs-type">callback2</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback2"><span class="hs-identifier hs-type">Callback2</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-70"></span><span id="callback2"><span class="annot"><span class="annottext">callback2 :: StablePtr Callback2 -&gt; Callback2
+</span><a href="MLIR.Native.Callback.html#callback2"><span class="hs-identifier hs-var hs-var">callback2</span></a></span></span><span> </span><span id="local-6989586621679669952"><span class="annot"><span class="annottext">StablePtr Callback2
+</span><a href="#local-6989586621679669952"><span class="hs-identifier hs-var">sp</span></a></span></span><span> </span><span id="local-6989586621679669953"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669953"><span class="hs-identifier hs-var">a</span></a></span></span><span> </span><span id="local-6989586621679669954"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669954"><span class="hs-identifier hs-var">b</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StablePtr Callback2 -&gt; IO Callback2
+forall a. StablePtr a -&gt; IO a
+</span><span class="hs-identifier hs-var">deRefStablePtr</span></span><span> </span><span class="annot"><span class="annottext">StablePtr Callback2
+</span><a href="#local-6989586621679669952"><span class="hs-identifier hs-var">sp</span></a></span><span> </span><span class="annot"><span class="annottext">IO Callback2 -&gt; (Callback2 -&gt; IO CInt) -&gt; IO CInt
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679669955"><span class="annot"><span class="annottext">Callback2
+</span><a href="#local-6989586621679669955"><span class="hs-identifier hs-var">f</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Callback2
+</span><a href="#local-6989586621679669955"><span class="hs-identifier hs-var">f</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669953"><span class="hs-identifier hs-var">a</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669954"><span class="hs-identifier hs-var">b</span></a></span><span>
+</span><span id="line-71"></span><span>
+</span><span id="line-72"></span><span class="annot"><a href="MLIR.Native.Callback.html#callbackConversion"><span class="hs-identifier hs-type">callbackConversion</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#CallbackConversion"><span class="hs-identifier hs-type">CallbackConversion</span></a></span><span>
+</span><span id="line-73"></span><span>                   </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-74"></span><span id="callbackConversion"><span class="annot"><span class="annottext">callbackConversion :: StablePtr CallbackConversion -&gt; CallbackConversion
+</span><a href="MLIR.Native.Callback.html#callbackConversion"><span class="hs-identifier hs-var hs-var">callbackConversion</span></a></span></span><span> </span><span id="local-6989586621679669957"><span class="annot"><span class="annottext">StablePtr CallbackConversion
+</span><a href="#local-6989586621679669957"><span class="hs-identifier hs-var">sp</span></a></span></span><span> </span><span id="local-6989586621679669958"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669958"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span id="local-6989586621679669959"><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679669959"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span id="local-6989586621679669960"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669960"><span class="hs-identifier hs-var">operands</span></a></span></span><span> </span><span id="local-6989586621679669961"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669961"><span class="hs-identifier hs-var">rewriter</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-75"></span><span>  </span><span class="annot"><span class="annottext">StablePtr CallbackConversion -&gt; IO CallbackConversion
+forall a. StablePtr a -&gt; IO a
+</span><span class="hs-identifier hs-var">deRefStablePtr</span></span><span> </span><span class="annot"><span class="annottext">StablePtr CallbackConversion
+</span><a href="#local-6989586621679669957"><span class="hs-identifier hs-var">sp</span></a></span><span> </span><span class="annot"><span class="annottext">IO CallbackConversion -&gt; (CallbackConversion -&gt; IO CInt) -&gt; IO CInt
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679669962"><span class="annot"><span class="annottext">CallbackConversion
+</span><a href="#local-6989586621679669962"><span class="hs-identifier hs-var">f</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">CallbackConversion
+</span><a href="#local-6989586621679669962"><span class="hs-identifier hs-var">f</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669958"><span class="hs-identifier hs-var">op</span></a></span><span> </span><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679669959"><span class="hs-identifier hs-var">n</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669960"><span class="hs-identifier hs-var">operands</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669961"><span class="hs-identifier hs-var">rewriter</span></a></span><span>
+</span><span id="line-76"></span><span>
+</span><span id="line-77"></span><span class="annot"><a href="MLIR.Native.Callback.html#callbackMaterialization"><span class="hs-identifier hs-type">callbackMaterialization</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#CallbackMaterialization"><span class="hs-identifier hs-type">CallbackMaterialization</span></a></span><span>
+</span><span id="line-78"></span><span>                        </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-79"></span><span>                        </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-80"></span><span id="callbackMaterialization"><span class="annot"><span class="annottext">callbackMaterialization :: StablePtr CallbackMaterialization -&gt; CallbackMaterialization
+</span><a href="MLIR.Native.Callback.html#callbackMaterialization"><span class="hs-identifier hs-var hs-var">callbackMaterialization</span></a></span></span><span> </span><span id="local-6989586621679669964"><span class="annot"><span class="annottext">StablePtr CallbackMaterialization
+</span><a href="#local-6989586621679669964"><span class="hs-identifier hs-var">sp</span></a></span></span><span> </span><span id="local-6989586621679669965"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669965"><span class="hs-identifier hs-var">rewriter</span></a></span></span><span> </span><span id="local-6989586621679669966"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669966"><span class="hs-identifier hs-var">ty</span></a></span></span><span> </span><span id="local-6989586621679669967"><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679669967"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span id="local-6989586621679669968"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669968"><span class="hs-identifier hs-var">inputs</span></a></span></span><span> </span><span id="local-6989586621679669969"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669969"><span class="hs-identifier hs-var">loc</span></a></span></span><span> </span><span id="local-6989586621679669970"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669970"><span class="hs-identifier hs-var">origTy</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-81"></span><span>  </span><span class="annot"><span class="annottext">StablePtr CallbackMaterialization -&gt; IO CallbackMaterialization
+forall a. StablePtr a -&gt; IO a
+</span><span class="hs-identifier hs-var">deRefStablePtr</span></span><span> </span><span class="annot"><span class="annottext">StablePtr CallbackMaterialization
+</span><a href="#local-6989586621679669964"><span class="hs-identifier hs-var">sp</span></a></span><span> </span><span class="annot"><span class="annottext">IO CallbackMaterialization
+-&gt; (CallbackMaterialization -&gt; IO (Ptr ())) -&gt; IO (Ptr ())
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679669971"><span class="annot"><span class="annottext">CallbackMaterialization
+</span><a href="#local-6989586621679669971"><span class="hs-identifier hs-var">f</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">CallbackMaterialization
+</span><a href="#local-6989586621679669971"><span class="hs-identifier hs-var">f</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669965"><span class="hs-identifier hs-var">rewriter</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669966"><span class="hs-identifier hs-var">ty</span></a></span><span> </span><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679669967"><span class="hs-identifier hs-var">n</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669968"><span class="hs-identifier hs-var">inputs</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669969"><span class="hs-identifier hs-var">loc</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679669970"><span class="hs-identifier hs-var">origTy</span></a></span><span>
+</span><span id="line-82"></span><span>
+</span><span id="line-83"></span><span id="local-6989586621679669865"><span class="annot"><a href="MLIR.Native.Callback.html#cloneStablePtr"><span class="hs-identifier hs-type">cloneStablePtr</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="#local-6989586621679669865"><span class="hs-identifier hs-type">a</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="#local-6989586621679669865"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span></span><span>
+</span><span id="line-84"></span><span id="cloneStablePtr"><span class="annot"><span class="annottext">cloneStablePtr :: forall a. StablePtr a -&gt; IO (StablePtr a)
+</span><a href="MLIR.Native.Callback.html#cloneStablePtr"><span class="hs-identifier hs-var hs-var">cloneStablePtr</span></a></span></span><span> </span><span id="local-6989586621679669974"><span class="annot"><span class="annottext">StablePtr a
+</span><a href="#local-6989586621679669974"><span class="hs-identifier hs-var">sp</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StablePtr a -&gt; IO a
+forall a. StablePtr a -&gt; IO a
+</span><span class="hs-identifier hs-var">deRefStablePtr</span></span><span> </span><span class="annot"><span class="annottext">StablePtr a
+</span><a href="#local-6989586621679669974"><span class="hs-identifier hs-var">sp</span></a></span><span> </span><span class="annot"><span class="annottext">IO a -&gt; (a -&gt; IO (StablePtr a)) -&gt; IO (StablePtr a)
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="annot"><span class="annottext">a -&gt; IO (StablePtr a)
+forall a. a -&gt; IO (StablePtr a)
+</span><span class="hs-identifier hs-var">newStablePtr</span></span><span>
+</span><span id="line-85"></span><span>
+</span><span id="line-86"></span><span class="hs-keyword">foreign</span><span> </span><span class="hs-keyword">export</span><span> </span><span class="annot"><span class="hs-keyword">ccall</span></span><span> </span><span class="annot"><span class="hs-string">&quot;hsMlirCallback1&quot;</span></span><span>
+</span><span id="line-87"></span><span>  </span><span class="annot"><a href="MLIR.Native.Callback.html#callback1"><span class="hs-identifier hs-type">callback1</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback1"><span class="hs-identifier hs-type">Callback1</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-88"></span><span class="hs-keyword">foreign</span><span> </span><span class="hs-keyword">export</span><span> </span><span class="annot"><span class="hs-keyword">ccall</span></span><span> </span><span class="annot"><span class="hs-string">&quot;hsMlirCallback2&quot;</span></span><span>
+</span><span id="line-89"></span><span>  </span><span class="annot"><a href="MLIR.Native.Callback.html#callback2"><span class="hs-identifier hs-type">callback2</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback2"><span class="hs-identifier hs-type">Callback2</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-90"></span><span class="hs-keyword">foreign</span><span> </span><span class="hs-keyword">export</span><span> </span><span class="annot"><span class="hs-keyword">ccall</span></span><span> </span><span class="annot"><span class="hs-string">&quot;hsMlirCallbackConversion&quot;</span></span><span>
+</span><span id="line-91"></span><span>  </span><span class="annot"><a href="MLIR.Native.Callback.html#callbackConversion"><span class="hs-identifier hs-type">callbackConversion</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#CallbackConversion"><span class="hs-identifier hs-type">CallbackConversion</span></a></span><span>
+</span><span id="line-92"></span><span>                     </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-93"></span><span class="hs-keyword">foreign</span><span> </span><span class="hs-keyword">export</span><span> </span><span class="annot"><span class="hs-keyword">ccall</span></span><span> </span><span class="annot"><span class="hs-string">&quot;hsMlirCallbackMaterialization&quot;</span></span><span>
+</span><span id="line-94"></span><span>  </span><span class="annot"><a href="MLIR.Native.Callback.html#callbackMaterialization"><span class="hs-identifier hs-type">callbackMaterialization</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#CallbackMaterialization"><span class="hs-identifier hs-type">CallbackMaterialization</span></a></span><span>
+</span><span id="line-95"></span><span>                          </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-96"></span><span>                          </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-97"></span><span class="hs-keyword">foreign</span><span> </span><span class="hs-keyword">export</span><span> </span><span class="annot"><span class="hs-keyword">ccall</span></span><span> </span><span class="annot"><span class="hs-string">&quot;hsMlirCloneStablePtr&quot;</span></span><span>
+</span><span id="line-98"></span><span>  </span><span class="annot"><a href="MLIR.Native.Callback.html#cloneStablePtr"><span class="hs-identifier hs-type">cloneStablePtr</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">StablePtr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-99"></span><span>
+</span><span id="line-100"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-101"></span><span class="hs-comment">-- C trampolines</span><span>
+</span><span id="line-102"></span><span>
+</span><span id="line-103"></span><span class="hs-identifier">C.verbatim</span><span> </span><span class="">[r|
+extern int hsMlirCallback1(void* sp, void* a);
+extern int hsMlirCallback2(void* sp, void* a, void* b);
+extern int hsMlirCallbackConversion(void* sp, void* op, intptr_t n,
+                                    void* operands, void* rewriter);
+extern void* hsMlirCallbackMaterialization(void* sp, void* rewriter, void* type,
+                                           intptr_t n, void* inputs, void* loc,
+                                           void* origType);
+extern void* hsMlirCloneStablePtr(void* sp);
+extern void hs_free_stable_ptr(void* sp);
+
+void HaskellMlirFreeUserData(void* userData) {
+  hs_free_stable_ptr(userData);
+}
+
+void* HaskellMlirCloneUserData(void* userData) {
+  return hsMlirCloneStablePtr(userData);
+}
+
+MlirWalkResult HaskellMlirWalkCallback(MlirOperation op, void* userData) {
+  return (MlirWalkResult)hsMlirCallback1(userData, op.ptr);
+}
+
+MlirLogicalResult HaskellMlirDiagnosticHandler(MlirDiagnostic diag,
+                                               void* userData) {
+  MlirLogicalResult result = {(int8_t)hsMlirCallback1(userData, diag.ptr)};
+  return result;
+}
+
+MlirLogicalResult HaskellMlirRewritePatternMatch(MlirRewritePattern pattern,
+                                                 MlirOperation op,
+                                                 MlirPatternRewriter rewriter,
+                                                 void* userData) {
+  (void)pattern;
+  MlirLogicalResult result = {
+      (int8_t)hsMlirCallback2(userData, op.ptr, rewriter.ptr)};
+  return result;
+}
+
+void HaskellMlirExternalPassRun(MlirOperation op, MlirExternalPass pass,
+                                void* userData) {
+  hsMlirCallback2(userData, op.ptr, pass.ptr);
+}
+
+MlirConversionTargetLegality HaskellMlirLegalityCallback(MlirOperation op,
+                                                         void* userData) {
+  return (MlirConversionTargetLegality)hsMlirCallback1(userData, op.ptr);
+}
+
+MlirTypeConverterConversionStatus HaskellMlirTypeConversion(
+    MlirType type, MlirType* converted, void* userData) {
+  return (MlirTypeConverterConversionStatus)hsMlirCallback2(
+      userData, (void*)type.ptr, (void*)converted);
+}
+
+MlirTypeConverterConversionStatus HaskellMlirTypeConversion1ToN(
+    MlirType type, MlirTypeConverterConversionResults results, void* userData) {
+  return (MlirTypeConverterConversionStatus)hsMlirCallback2(
+      userData, (void*)type.ptr, results.ptr);
+}
+
+MlirValue HaskellMlirSourceMaterialization(MlirRewriterBase rewriter,
+                                           MlirType outputType,
+                                           intptr_t nInputs, MlirValue* inputs,
+                                           MlirLocation loc, void* userData) {
+  MlirValue result = {hsMlirCallbackMaterialization(
+      userData, rewriter.ptr, (void*)outputType.ptr, nInputs, (void*)inputs,
+      (void*)loc.ptr, NULL)};
+  return result;
+}
+
+MlirValue HaskellMlirTargetMaterialization(MlirRewriterBase rewriter,
+                                           MlirType outputType,
+                                           intptr_t nInputs, MlirValue* inputs,
+                                           MlirLocation loc,
+                                           MlirType originalType,
+                                           void* userData) {
+  MlirValue result = {hsMlirCallbackMaterialization(
+      userData, rewriter.ptr, (void*)outputType.ptr, nInputs, (void*)inputs,
+      (void*)loc.ptr, (void*)originalType.ptr)};
+  return result;
+}
+
+MlirLogicalResult HaskellMlirConversionPatternMatch(
+    MlirConversionPattern pattern, MlirOperation op, intptr_t nOperands,
+    MlirValue* operands, MlirConversionPatternRewriter rewriter,
+    void* userData) {
+  (void)pattern;
+  MlirLogicalResult result = {(int8_t)hsMlirCallbackConversion(
+      userData, op.ptr, nOperands, (void*)operands, rewriter.ptr)};
+  return result;
+}
+|]</span><span>
+</span><span id="line-196"></span><span>
+</span><span id="line-197"></span><span class="hs-comment">-- | C prototypes of the trampolines above, for use with 'C.verbatim' in</span><span>
+</span><span id="line-198"></span><span class="hs-comment">-- modules that register callbacks.</span><span>
+</span><span id="line-199"></span><span class="annot"><a href="MLIR.Native.Callback.html#callbackDecls"><span class="hs-identifier hs-type">callbackDecls</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">String</span></span><span>
+</span><span id="line-200"></span><span id="callbackDecls"><span class="annot"><span class="annottext">callbackDecls :: String
+</span><a href="MLIR.Native.Callback.html#callbackDecls"><span class="hs-identifier hs-var hs-var">callbackDecls</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="">[r|
+#include &quot;mlir-c/IR.h&quot;
+#include &quot;mlir-c/Diagnostics.h&quot;
+#include &quot;mlir-c/Pass.h&quot;
+#include &quot;mlir-c/Rewrite.h&quot;
+void HaskellMlirFreeUserData(void* userData);
+void* HaskellMlirCloneUserData(void* userData);
+MlirWalkResult HaskellMlirWalkCallback(MlirOperation op, void* userData);
+MlirLogicalResult HaskellMlirDiagnosticHandler(MlirDiagnostic diag,
+                                               void* userData);
+MlirLogicalResult HaskellMlirRewritePatternMatch(MlirRewritePattern pattern,
+                                                 MlirOperation op,
+                                                 MlirPatternRewriter rewriter,
+                                                 void* userData);
+void HaskellMlirExternalPassRun(MlirOperation op, MlirExternalPass pass,
+                                void* userData);
+MlirConversionTargetLegality HaskellMlirLegalityCallback(MlirOperation op,
+                                                         void* userData);
+MlirTypeConverterConversionStatus HaskellMlirTypeConversion(
+    MlirType type, MlirType* converted, void* userData);
+MlirTypeConverterConversionStatus HaskellMlirTypeConversion1ToN(
+    MlirType type, MlirTypeConverterConversionResults results, void* userData);
+MlirValue HaskellMlirSourceMaterialization(MlirRewriterBase rewriter,
+                                           MlirType outputType,
+                                           intptr_t nInputs, MlirValue* inputs,
+                                           MlirLocation loc, void* userData);
+MlirValue HaskellMlirTargetMaterialization(MlirRewriterBase rewriter,
+                                           MlirType outputType,
+                                           intptr_t nInputs, MlirValue* inputs,
+                                           MlirLocation loc,
+                                           MlirType originalType,
+                                           void* userData);
+MlirLogicalResult HaskellMlirConversionPatternMatch(
+    MlirConversionPattern pattern, MlirOperation op, intptr_t nOperands,
+    MlirValue* operands, MlirConversionPatternRewriter rewriter,
+    void* userData);
+|]</span></span><span>
+</span><span id="line-237"></span><span>
+</span><span id="line-238"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-239"></span><span class="hs-comment">-- User data</span><span>
+</span><span id="line-240"></span><span>
+</span><span id="line-241"></span><span class="annot"><span class="hs-comment">-- | Pass a Haskell closure to C as an opaque @void*@.</span></span><span>
+</span><span id="line-242"></span><span id="local-6989586621679669868"><span class="annot"><a href="MLIR.Native.Callback.html#newUserData"><span class="hs-identifier hs-type">newUserData</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="#local-6989586621679669868"><span class="hs-identifier hs-type">a</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span></span><span>
+</span><span id="line-243"></span><span id="newUserData"><span class="annot"><span class="annottext">newUserData :: forall a. a -&gt; IO (Ptr ())
+</span><a href="MLIR.Native.Callback.html#newUserData"><span class="hs-identifier hs-var hs-var">newUserData</span></a></span></span><span> </span><span id="local-6989586621679669978"><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679669978"><span class="hs-identifier hs-var">f</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StablePtr a -&gt; Ptr ()
+forall a. StablePtr a -&gt; Ptr ()
+</span><span class="hs-identifier hs-var">castStablePtrToPtr</span></span><span> </span><span class="annot"><span class="annottext">(StablePtr a -&gt; Ptr ()) -&gt; IO (StablePtr a) -&gt; IO (Ptr ())
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">a -&gt; IO (StablePtr a)
+forall a. a -&gt; IO (StablePtr a)
+</span><span class="hs-identifier hs-var">newStablePtr</span></span><span> </span><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679669978"><span class="hs-identifier hs-var">f</span></a></span><span>
+</span><span id="line-244"></span><span>
+</span><span id="line-245"></span><span class="annot"><span class="hs-comment">-- | Release user data created with 'newUserData'.</span></span><span>
+</span><span id="line-246"></span><span class="annot"><a href="MLIR.Native.Callback.html#freeUserData"><span class="hs-identifier hs-type">freeUserData</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-247"></span><span id="freeUserData"><span class="annot"><span class="annottext">freeUserData :: Ptr () -&gt; IO ()
+</span><a href="MLIR.Native.Callback.html#freeUserData"><span class="hs-identifier hs-var hs-var">freeUserData</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">StablePtr () -&gt; IO ()
+forall a. StablePtr a -&gt; IO ()
+</span><span class="hs-identifier hs-var">freeStablePtr</span></span><span> </span><span class="annot"><span class="annottext">(StablePtr () -&gt; IO ())
+-&gt; (Ptr () -&gt; StablePtr ()) -&gt; Ptr () -&gt; IO ()
+forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
+</span><span class="hs-operator hs-var">.</span></span><span> </span><span class="annot"><span class="annottext">forall a. Ptr () -&gt; StablePtr a
+</span><span class="hs-identifier hs-var">castPtrToStablePtr</span></span><span> </span><span class="hs-glyph">@</span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-248"></span><span>
+</span><span id="line-249"></span><span class="hs-comment">-- | Run an action with user data that is released afterwards. Only use this</span><span>
+</span><span id="line-250"></span><span class="hs-comment">-- when MLIR does not retain the callback beyond the call.</span><span>
+</span><span id="line-251"></span><span id="local-6989586621679669879"><span id="local-6989586621679669880"><span class="annot"><a href="MLIR.Native.Callback.html#withUserData"><span class="hs-identifier hs-type">withUserData</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="#local-6989586621679669879"><span class="hs-identifier hs-type">a</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679669880"><span class="hs-identifier hs-type">b</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679669880"><span class="hs-identifier hs-type">b</span></a></span></span></span><span>
+</span><span id="line-252"></span><span id="withUserData"><span class="annot"><span class="annottext">withUserData :: forall a b. a -&gt; (Ptr () -&gt; IO b) -&gt; IO b
+</span><a href="MLIR.Native.Callback.html#withUserData"><span class="hs-identifier hs-var hs-var">withUserData</span></a></span></span><span> </span><span id="local-6989586621679669986"><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679669986"><span class="hs-identifier hs-var">f</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (Ptr ()) -&gt; (Ptr () -&gt; IO ()) -&gt; (Ptr () -&gt; IO b) -&gt; IO b
+forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
+</span><span class="hs-identifier hs-var">bracket</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">a -&gt; IO (Ptr ())
+forall a. a -&gt; IO (Ptr ())
+</span><a href="MLIR.Native.Callback.html#newUserData"><span class="hs-identifier hs-var">newUserData</span></a></span><span> </span><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679669986"><span class="hs-identifier hs-var">f</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">Ptr () -&gt; IO ()
+</span><a href="MLIR.Native.Callback.html#freeUserData"><span class="hs-identifier hs-var">freeUserData</span></a></span><span>
+</span><span id="line-253"></span><span>
+</span><span id="line-254"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-255"></span><span class="hs-comment">-- Exception propagation</span><span>
+</span><span id="line-256"></span><span>
+</span><span id="line-257"></span><span class="annot"><span class="hs-comment">-- | Storage for the first exception raised by a Haskell callback.</span></span><span>
+</span><span id="line-258"></span><span class="hs-keyword">newtype</span><span> </span><span id="ErrorSlot"><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-var">ErrorSlot</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="ErrorSlot"><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-var">ErrorSlot</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">IORef</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">SomeException</span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-259"></span><span>                    </span><span class="hs-keyword">deriving</span><span> </span><span id="local-6989586621679669989"><span id="local-6989586621679669994"><span class="annot"><span class="annottext">ErrorSlot -&gt; ErrorSlot -&gt; Bool
+(ErrorSlot -&gt; ErrorSlot -&gt; Bool)
+-&gt; (ErrorSlot -&gt; ErrorSlot -&gt; Bool) -&gt; Eq ErrorSlot
+forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
+$c== :: ErrorSlot -&gt; ErrorSlot -&gt; Bool
+== :: ErrorSlot -&gt; ErrorSlot -&gt; Bool
+$c/= :: ErrorSlot -&gt; ErrorSlot -&gt; Bool
+/= :: ErrorSlot -&gt; ErrorSlot -&gt; Bool
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span>
+</span><span id="line-260"></span><span>
+</span><span id="line-261"></span><span class="annot"><a href="MLIR.Native.Callback.html#newErrorSlot"><span class="hs-identifier hs-type">newErrorSlot</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span>
+</span><span id="line-262"></span><span id="newErrorSlot"><span class="annot"><span class="annottext">newErrorSlot :: IO ErrorSlot
+</span><a href="MLIR.Native.Callback.html#newErrorSlot"><span class="hs-identifier hs-var hs-var">newErrorSlot</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IORef (Maybe SomeException) -&gt; ErrorSlot
+</span><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-var">ErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">(IORef (Maybe SomeException) -&gt; ErrorSlot)
+-&gt; IO (IORef (Maybe SomeException)) -&gt; IO ErrorSlot
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">Maybe SomeException -&gt; IO (IORef (Maybe SomeException))
+forall a. a -&gt; IO (IORef a)
+</span><span class="hs-identifier hs-var">newIORef</span></span><span> </span><span class="annot"><span class="annottext">Maybe SomeException
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span>
+</span><span id="line-263"></span><span>
+</span><span id="line-264"></span><span class="hs-comment">-- | Run a callback body, recording any exception in the slot and returning</span><span>
+</span><span id="line-265"></span><span class="hs-comment">-- the fallback value instead. Once an exception has been recorded, later</span><span>
+</span><span id="line-266"></span><span class="hs-comment">-- callbacks are not run and immediately return the fallback.</span><span>
+</span><span id="line-267"></span><span id="local-6989586621679669894"><span class="annot"><a href="MLIR.Native.Callback.html#guarded"><span class="hs-identifier hs-type">guarded</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="#local-6989586621679669894"><span class="hs-identifier hs-type">a</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679669894"><span class="hs-identifier hs-type">a</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679669894"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-268"></span><span id="guarded"><span class="annot"><span class="annottext">guarded :: forall a. ErrorSlot -&gt; a -&gt; IO a -&gt; IO a
+</span><a href="MLIR.Native.Callback.html#guarded"><span class="hs-identifier hs-var hs-var">guarded</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span> </span><span id="local-6989586621679670006"><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+</span><a href="#local-6989586621679670006"><span class="hs-identifier hs-var">ref</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679670007"><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679670007"><span class="hs-identifier hs-var">fallback</span></a></span></span><span> </span><span id="local-6989586621679670008"><span class="annot"><span class="annottext">IO a
+</span><a href="#local-6989586621679670008"><span class="hs-identifier hs-var">action</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IORef (Maybe SomeException) -&gt; IO (Maybe SomeException)
+forall a. IORef a -&gt; IO a
+</span><span class="hs-identifier hs-var">readIORef</span></span><span> </span><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+</span><a href="#local-6989586621679670006"><span class="hs-identifier hs-var">ref</span></a></span><span> </span><span class="annot"><span class="annottext">IO (Maybe SomeException) -&gt; (Maybe SomeException -&gt; IO a) -&gt; IO a
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="hs-glyph">\</span><span class="hs-glyph">case</span><span>
+</span><span id="line-269"></span><span>  </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="annot"><span class="annottext">SomeException
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">a -&gt; IO a
+forall a. a -&gt; IO a
+forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
+</span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679670007"><span class="hs-identifier hs-var">fallback</span></a></span><span>
+</span><span id="line-270"></span><span>  </span><span class="annot"><span class="annottext">Maybe SomeException
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">IO a
+</span><a href="#local-6989586621679670008"><span class="hs-identifier hs-var">action</span></a></span><span> </span><span class="annot"><span class="annottext">IO a -&gt; (SomeException -&gt; IO a) -&gt; IO a
+forall e a. Exception e =&gt; IO a -&gt; (e -&gt; IO a) -&gt; IO a
+</span><span class="hs-operator hs-var">`catch`</span></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span id="local-6989586621679670011"><span class="annot"><span class="annottext">SomeException
+</span><a href="#local-6989586621679670011"><span class="hs-identifier hs-var">e</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">SomeException</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-271"></span><span>    </span><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+-&gt; (Maybe SomeException -&gt; (Maybe SomeException, ())) -&gt; IO ()
+forall a b. IORef a -&gt; (a -&gt; (a, b)) -&gt; IO b
+</span><span class="hs-identifier hs-var">atomicModifyIORef'</span></span><span> </span><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+</span><a href="#local-6989586621679670006"><span class="hs-identifier hs-var">ref</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679670013"><span class="annot"><span class="annottext">Maybe SomeException
+</span><a href="#local-6989586621679670013"><span class="hs-identifier hs-var">old</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Maybe SomeException
+-&gt; (SomeException -&gt; Maybe SomeException)
+-&gt; Maybe SomeException
+-&gt; Maybe SomeException
+forall b a. b -&gt; (a -&gt; b) -&gt; Maybe a -&gt; b
+</span><span class="hs-identifier hs-var">maybe</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">SomeException -&gt; Maybe SomeException
+forall a. a -&gt; Maybe a
+</span><span class="hs-identifier hs-var">Just</span></span><span> </span><span class="annot"><span class="annottext">SomeException
+</span><a href="#local-6989586621679670011"><span class="hs-identifier hs-var">e</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">SomeException -&gt; Maybe SomeException
+forall a. a -&gt; Maybe a
+</span><span class="hs-identifier hs-var">Just</span></span><span> </span><span class="annot"><span class="annottext">Maybe SomeException
+</span><a href="#local-6989586621679670013"><span class="hs-identifier hs-var">old</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-272"></span><span>    </span><span class="annot"><span class="annottext">a -&gt; IO a
+forall a. a -&gt; IO a
+forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
+</span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679670007"><span class="hs-identifier hs-var">fallback</span></a></span><span>
+</span><span id="line-273"></span><span>
+</span><span id="line-274"></span><span class="annot"><span class="hs-comment">-- | Take and clear the exception recorded in the slot, if any.</span></span><span>
+</span><span id="line-275"></span><span class="annot"><a href="MLIR.Native.Callback.html#drainErrorSlot"><span class="hs-identifier hs-type">drainErrorSlot</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">SomeException</span></span><span class="hs-special">)</span><span>
+</span><span id="line-276"></span><span id="drainErrorSlot"><span class="annot"><span class="annottext">drainErrorSlot :: ErrorSlot -&gt; IO (Maybe SomeException)
+</span><a href="MLIR.Native.Callback.html#drainErrorSlot"><span class="hs-identifier hs-var hs-var">drainErrorSlot</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span> </span><span id="local-6989586621679670016"><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+</span><a href="#local-6989586621679670016"><span class="hs-identifier hs-var">ref</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+-&gt; (Maybe SomeException
+    -&gt; (Maybe SomeException, Maybe SomeException))
+-&gt; IO (Maybe SomeException)
+forall a b. IORef a -&gt; (a -&gt; (a, b)) -&gt; IO b
+</span><span class="hs-identifier hs-var">atomicModifyIORef'</span></span><span> </span><span class="annot"><span class="annottext">IORef (Maybe SomeException)
+</span><a href="#local-6989586621679670016"><span class="hs-identifier hs-var">ref</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Maybe SomeException
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span class="hs-special">,</span><span class="hs-special">)</span><span>
+</span><span id="line-277"></span><span>
+</span><span id="line-278"></span><span class="annot"><span class="hs-comment">-- | Rethrow (and clear) the exception recorded in the slot, if any.</span></span><span>
+</span><span id="line-279"></span><span class="annot"><a href="MLIR.Native.Callback.html#rethrowPending"><span class="hs-identifier hs-type">rethrowPending</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-280"></span><span id="rethrowPending"><span class="annot"><span class="annottext">rethrowPending :: ErrorSlot -&gt; IO ()
+</span><a href="MLIR.Native.Callback.html#rethrowPending"><span class="hs-identifier hs-var hs-var">rethrowPending</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; IO (Maybe SomeException)
+</span><a href="MLIR.Native.Callback.html#drainErrorSlot"><span class="hs-identifier hs-var">drainErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">(ErrorSlot -&gt; IO (Maybe SomeException))
+-&gt; (Maybe SomeException -&gt; IO ()) -&gt; ErrorSlot -&gt; IO ()
+forall (m :: * -&gt; *) a b c.
+Monad m =&gt;
+(a -&gt; m b) -&gt; (b -&gt; m c) -&gt; a -&gt; m c
+</span><span class="hs-operator hs-var">&gt;=&gt;</span></span><span> </span><span class="annot"><span class="annottext">(SomeException -&gt; IO Any) -&gt; Maybe SomeException -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+(a -&gt; m b) -&gt; t a -&gt; m ()
+</span><span class="hs-identifier hs-var">mapM_</span></span><span> </span><span class="annot"><span class="annottext">SomeException -&gt; IO Any
+forall e a. Exception e =&gt; e -&gt; IO a
+</span><span class="hs-identifier hs-var">throwIO</span></span><span>
+</span><span id="line-281"></span><span>
+</span><span id="line-282"></span><span class="hs-comment">-- | Run an action, then rethrow any exception recorded in the given slots.</span><span>
+</span><span id="line-283"></span><span class="hs-comment">-- All slots are cleared even if the action throws or multiple slots recorded</span><span>
+</span><span id="line-284"></span><span class="hs-comment">-- exceptions, so reused wrappers are never left poisoned. A recorded callback</span><span>
+</span><span id="line-285"></span><span class="hs-comment">-- exception takes precedence over a normal action result.</span><span>
+</span><span id="line-286"></span><span id="local-6989586621679669914"><span class="annot"><a href="MLIR.Native.Callback.html#propagatingErrors"><span class="hs-identifier hs-type">propagatingErrors</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679669914"><span class="hs-identifier hs-type">a</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679669914"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-287"></span><span id="propagatingErrors"><span class="annot"><span class="annottext">propagatingErrors :: forall a. [ErrorSlot] -&gt; IO a -&gt; IO a
+</span><a href="MLIR.Native.Callback.html#propagatingErrors"><span class="hs-identifier hs-var hs-var">propagatingErrors</span></a></span></span><span> </span><span id="local-6989586621679670031"><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679670031"><span class="hs-identifier hs-var">slots</span></a></span></span><span> </span><span id="local-6989586621679670032"><span class="annot"><span class="annottext">IO a
+</span><a href="#local-6989586621679670032"><span class="hs-identifier hs-var">action</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-288"></span><span>  </span><span id="local-6989586621679670033"><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679670033"><span class="hs-identifier hs-var">result</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IO a
+</span><a href="#local-6989586621679670032"><span class="hs-identifier hs-var">action</span></a></span><span> </span><span class="annot"><span class="annottext">IO a -&gt; IO () -&gt; IO a
+forall a b. IO a -&gt; IO b -&gt; IO a
+</span><span class="hs-operator hs-var">`onException`</span></span><span> </span><span class="annot"><span class="annottext">(ErrorSlot -&gt; IO (Maybe SomeException)) -&gt; [ErrorSlot] -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+(a -&gt; m b) -&gt; t a -&gt; m ()
+</span><span class="hs-identifier hs-var">mapM_</span></span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; IO (Maybe SomeException)
+</span><a href="MLIR.Native.Callback.html#drainErrorSlot"><span class="hs-identifier hs-var">drainErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679670031"><span class="hs-identifier hs-var">slots</span></a></span><span>
+</span><span id="line-289"></span><span>  </span><span id="local-6989586621679670035"><span class="annot"><span class="annottext">[SomeException]
+</span><a href="#local-6989586621679670035"><span class="hs-identifier hs-var">errs</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[Maybe SomeException] -&gt; [SomeException]
+forall a. [Maybe a] -&gt; [a]
+</span><span class="hs-identifier hs-var">catMaybes</span></span><span> </span><span class="annot"><span class="annottext">([Maybe SomeException] -&gt; [SomeException])
+-&gt; IO [Maybe SomeException] -&gt; IO [SomeException]
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">(ErrorSlot -&gt; IO (Maybe SomeException))
+-&gt; [ErrorSlot] -&gt; IO [Maybe SomeException]
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Traversable t, Monad m) =&gt;
+(a -&gt; m b) -&gt; t a -&gt; m (t b)
+forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; [a] -&gt; m [b]
+</span><span class="hs-identifier hs-var">mapM</span></span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; IO (Maybe SomeException)
+</span><a href="MLIR.Native.Callback.html#drainErrorSlot"><span class="hs-identifier hs-var">drainErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679670031"><span class="hs-identifier hs-var">slots</span></a></span><span>
+</span><span id="line-290"></span><span>  </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">[SomeException]
+</span><a href="#local-6989586621679670035"><span class="hs-identifier hs-var">errs</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-291"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679670037"><span class="annot"><span class="annottext">SomeException
+</span><a href="#local-6989586621679670037"><span class="hs-identifier hs-var">e</span></a></span></span><span class="annot"><span class="hs-glyph hs-type">:</span></span><span class="annot"><span class="annottext">[SomeException]
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">SomeException -&gt; IO a
+forall e a. Exception e =&gt; e -&gt; IO a
+</span><span class="hs-identifier hs-var">throwIO</span></span><span> </span><span class="annot"><span class="annottext">SomeException
+</span><a href="#local-6989586621679670037"><span class="hs-identifier hs-var">e</span></a></span><span>
+</span><span id="line-292"></span><span>    </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">a -&gt; IO a
+forall a. a -&gt; IO a
+forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
+</span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679670033"><span class="hs-identifier hs-var">result</span></a></span><span>
+</span><span id="line-293"></span><span>
+</span><span id="line-294"></span><span class="annot"><span class="hs-comment">-- | Convert a 'LogicalResult' to the value returned by the C trampolines.</span></span><span>
+</span><span id="line-295"></span><span class="annot"><a href="MLIR.Native.Callback.html#logicalResultToCInt"><span class="hs-identifier hs-type">logicalResultToCInt</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#LogicalResult"><span class="hs-identifier hs-type">LogicalResult</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CInt</span></span><span>
+</span><span id="line-296"></span><span id="logicalResultToCInt"><span class="annot"><span class="annottext">logicalResultToCInt :: LogicalResult -&gt; CInt
+</span><a href="MLIR.Native.Callback.html#logicalResultToCInt"><span class="hs-identifier hs-var hs-var">logicalResultToCInt</span></a></span></span><span> </span><span class="annot"><span class="annottext">LogicalResult
+</span><a href="MLIR.Native.FFI.html#Success"><span class="hs-identifier hs-var">Success</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">CInt
+</span><span class="hs-number">1</span></span><span>
+</span><span id="line-297"></span><span class="annot"><a href="MLIR.Native.Callback.html#logicalResultToCInt"><span class="hs-identifier hs-var">logicalResultToCInt</span></a></span><span> </span><span class="annot"><span class="annottext">LogicalResult
+</span><a href="MLIR.Native.FFI.html#Failure"><span class="hs-identifier hs-var">Failure</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">CInt
+</span><span class="hs-number">0</span></span><span>
+</span><span id="line-298"></span></pre></body></html>

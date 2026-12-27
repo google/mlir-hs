@@ -1,0 +1,1075 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" type="text/css" href="style.css" /><script type="text/javascript" src="highlight.js"></script></head><body><pre><span id="local-6989586621679686362"><span id="local-6989586621679686363"><span id="local-6989586621679686364"><span id="local-6989586621679686365"></span></span></span></span><span class="hs-comment">-- Copyright 2026 Google LLC</span><span>
+</span><span id="line-2"></span><span class="hs-comment">--</span><span>
+</span><span id="line-3"></span><span class="hs-comment">-- Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);</span><span>
+</span><span id="line-4"></span><span class="hs-comment">-- you may not use this file except in compliance with the License.</span><span>
+</span><span id="line-5"></span><span class="hs-comment">-- You may obtain a copy of the License at</span><span>
+</span><span id="line-6"></span><span class="hs-comment">--</span><span>
+</span><span id="line-7"></span><span class="hs-comment">--      http://www.apache.org/licenses/LICENSE-2.0</span><span>
+</span><span id="line-8"></span><span class="hs-comment">--</span><span>
+</span><span id="line-9"></span><span class="hs-comment">-- Unless required by applicable law or agreed to in writing, software</span><span>
+</span><span id="line-10"></span><span class="hs-comment">-- distributed under the License is distributed on an &quot;AS IS&quot; BASIS,</span><span>
+</span><span id="line-11"></span><span class="hs-comment">-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</span><span>
+</span><span id="line-12"></span><span class="hs-comment">-- See the License for the specific language governing permissions and</span><span>
+</span><span id="line-13"></span><span class="hs-comment">-- limitations under the License.</span><span>
+</span><span id="line-14"></span><span>
+</span><span id="line-15"></span><span class="annot"><span class="hs-comment">{-|
+Rewrite patterns implemented in Haskell, pattern sets and the greedy pattern
+rewrite driver.
+
+@
+addToMul :: RewritePattern
+addToMul = rewritePattern &quot;arith.addi&quot; \\op rewriter -&gt; do
+  ...
+  replaceOpWithOperation rewriter op newOp
+  return Success
+
+withFrozenPatterns ctx [addToMul] \\patterns -&gt;
+  applyPatternsGreedily moduleOp patterns defaultGreedyConfig
+@
+
+Exceptions thrown by a pattern make it fail to match, stop all further
+Haskell callbacks of the pattern set, and are rethrown by the driver
+function once MLIR returns.
+-}</span></span><span>
+</span><span id="line-34"></span><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">MLIR.Native.Rewrite</span><span> </span><span class="hs-special">(</span><span>
+</span><span id="line-35"></span><span>    </span><span class="annot"><span class="hs-comment">-- * Patterns</span></span><span>
+</span><span id="line-36"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier">RewritePattern</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span>
+</span><span id="line-37"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#rewritePattern"><span class="hs-identifier">rewritePattern</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-38"></span><span>    </span><span class="annot"><span class="hs-comment">-- * Pattern sets</span></span><span>
+</span><span id="line-39"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier">RewritePatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-40"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#createRewritePatternSet"><span class="hs-identifier">createRewritePatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-41"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#destroyRewritePatternSet"><span class="hs-identifier">destroyRewritePatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-42"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#addRewritePattern"><span class="hs-identifier">addRewritePattern</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-43"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier">FrozenRewritePatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-44"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#freezeRewritePatternSet"><span class="hs-identifier">freezeRewritePatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-45"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#destroyFrozenRewritePatternSet"><span class="hs-identifier">destroyFrozenRewritePatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-46"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#withFrozenPatternSet"><span class="hs-identifier">withFrozenPatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-47"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#withFrozenPatterns"><span class="hs-identifier">withFrozenPatterns</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-48"></span><span>    </span><span class="annot"><span class="hs-comment">-- ** Declarative patterns</span></span><span>
+</span><span id="line-49"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#createPDLPatternSet"><span class="hs-identifier">createPDLPatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-50"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#withFrozenPDLPatterns"><span class="hs-identifier">withFrozenPDLPatterns</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-51"></span><span>    </span><span class="annot"><span class="hs-comment">-- * Greedy driver</span></span><span>
+</span><span id="line-52"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier">GreedyConfig</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span>
+</span><span id="line-53"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#Strictness"><span class="hs-identifier">Strictness</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span>
+</span><span id="line-54"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RegionSimplificationLevel"><span class="hs-identifier">RegionSimplificationLevel</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span class="hs-special">,</span><span>
+</span><span id="line-55"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#defaultGreedyConfig"><span class="hs-identifier">defaultGreedyConfig</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-56"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#applyPatternsGreedily"><span class="hs-identifier">applyPatternsGreedily</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-57"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#walkAndApplyPatterns"><span class="hs-identifier">walkAndApplyPatterns</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-58"></span><span>    </span><span class="annot"><span class="hs-comment">-- * Internal</span></span><span>
+</span><span id="line-59"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#addRawRewritePattern"><span class="hs-identifier">addRawRewritePattern</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-60"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#frozenRawSet"><span class="hs-identifier">frozenRawSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-61"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#frozenErrorSlots"><span class="hs-identifier">frozenErrorSlots</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-62"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#patternSetErrorSlot"><span class="hs-identifier">patternSetErrorSlot</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-63"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#addPatternSetErrorSlot"><span class="hs-identifier">addPatternSetErrorSlot</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-64"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#rawPatternSet"><span class="hs-identifier">rawPatternSet</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-65"></span><span>    </span><span class="annot"><a href="MLIR.Native.Rewrite.html#withStrings"><span class="hs-identifier">withStrings</span></a></span><span class="hs-special">,</span><span>
+</span><span id="line-66"></span><span>  </span><span class="hs-special">)</span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-67"></span><span>
+</span><span id="line-68"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Data.ByteString</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">BS</span></span><span>
+</span><span id="line-69"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Data.ByteString.Unsafe</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">BS</span></span><span>
+</span><span id="line-70"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Language.C.Inline</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">C</span></span><span>
+</span><span id="line-71"></span><span>
+</span><span id="line-72"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Exception</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier">bracket</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier">mask_</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier">onException</span></span><span class="hs-special">)</span><span>
+</span><span id="line-73"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad</span></span><span>
+</span><span id="line-74"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad.IO.Class</span></span><span>
+</span><span id="line-75"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad.Trans.Cont</span></span><span>
+</span><span id="line-76"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.IORef</span></span><span>
+</span><span id="line-77"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Int</span></span><span>
+</span><span id="line-78"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Marshal.Array</span></span><span>
+</span><span id="line-79"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Marshal.Utils</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier">fromBool</span></span><span class="hs-special">)</span><span>
+</span><span id="line-80"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Foreign.Ptr</span></span><span>
+</span><span id="line-81"></span><span>
+</span><span id="line-82"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html"><span class="hs-identifier">MLIR.Native.FFI</span></a></span><span>
+</span><span id="line-83"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html"><span class="hs-identifier">MLIR.Native.Callback</span></a></span><span>
+</span><span id="line-84"></span><span>
+</span><span id="line-85"></span><span class="hs-identifier">C.context</span><span> </span><span class="hs-operator">$</span><span> </span><span class="hs-identifier">C.baseCtx</span><span> </span><span class="hs-operator">&lt;&gt;</span><span> </span><span class="hs-identifier">mlirCtx</span><span>
+</span><span id="line-86"></span><span>
+</span><span id="line-87"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/IR.h&quot;</span><span>
+</span><span id="line-88"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/Rewrite.h&quot;</span><span>
+</span><span id="line-89"></span><span>
+</span><span id="line-90"></span><span class="hs-identifier">C.verbatim</span><span> </span><span class="hs-identifier">callbackDecls</span><span>
+</span><span id="line-91"></span><span>
+</span><span id="line-92"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-93"></span><span class="hs-comment">-- Patterns</span><span>
+</span><span id="line-94"></span><span>
+</span><span id="line-95"></span><span class="hs-comment">-- | A rewrite pattern implemented in Haskell, rooted at a single operation</span><span>
+</span><span id="line-96"></span><span class="hs-comment">-- name (like @mlir::OpRewritePattern@).</span><span>
+</span><span id="line-97"></span><span class="hs-keyword">data</span><span> </span><span id="RewritePattern"><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-var">RewritePattern</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="RewritePattern"><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-var">RewritePattern</span></a></span></span><span>
+</span><span id="line-98"></span><span>  </span><span class="hs-special">{</span><span> </span><span id="patternRootName"><span class="annot"><span class="annottext">RewritePattern -&gt; ByteString
+</span><a href="MLIR.Native.Rewrite.html#patternRootName"><span class="hs-identifier hs-var hs-var">patternRootName</span></a></span></span><span>     </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span>
+</span><span id="line-99"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ Name of the operations the pattern applies to, e.g. @&quot;arith.addi&quot;@.</span></span><span>
+</span><span id="line-100"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="patternBenefit"><span class="annot"><span class="annottext">RewritePattern -&gt; Int
+</span><a href="MLIR.Native.Rewrite.html#patternBenefit"><span class="hs-identifier hs-var hs-var">patternBenefit</span></a></span></span><span>      </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span>
+</span><span id="line-101"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ Patterns with a higher benefit are tried first.</span></span><span>
+</span><span id="line-102"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="patternGeneratedOps"><span class="annot"><span class="annottext">RewritePattern -&gt; [ByteString]
+</span><a href="MLIR.Native.Rewrite.html#patternGeneratedOps"><span class="hs-identifier hs-var hs-var">patternGeneratedOps</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span class="hs-special">]</span><span>
+</span><span id="line-103"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ Names of operations the pattern may create (used by some drivers).</span></span><span>
+</span><span id="line-104"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="patternMatchAndRewrite"><span class="annot"><span class="annottext">RewritePattern -&gt; Operation -&gt; PatternRewriter -&gt; IO LogicalResult
+</span><a href="MLIR.Native.Rewrite.html#patternMatchAndRewrite"><span class="hs-identifier hs-var hs-var">patternMatchAndRewrite</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Operation"><span class="hs-identifier hs-type">Operation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PatternRewriter"><span class="hs-identifier hs-type">PatternRewriter</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#LogicalResult"><span class="hs-identifier hs-type">LogicalResult</span></a></span><span>
+</span><span id="line-105"></span><span>    </span><span class="hs-comment">-- ^ Return 'Failure' without modifying the IR if the pattern does not</span><span>
+</span><span id="line-106"></span><span>    </span><span class="hs-comment">-- apply. All IR changes must go through the 'PatternRewriter'.</span><span>
+</span><span id="line-107"></span><span>  </span><span class="hs-special">}</span><span>
+</span><span id="line-108"></span><span>
+</span><span id="line-109"></span><span class="annot"><span class="hs-comment">-- | A pattern with benefit 1 and no declared generated operations.</span></span><span>
+</span><span id="line-110"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#rewritePattern"><span class="hs-identifier hs-type">rewritePattern</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span>
+</span><span id="line-111"></span><span>               </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#Operation"><span class="hs-identifier hs-type">Operation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PatternRewriter"><span class="hs-identifier hs-type">PatternRewriter</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#LogicalResult"><span class="hs-identifier hs-type">LogicalResult</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-112"></span><span>               </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-type">RewritePattern</span></a></span><span>
+</span><span id="line-113"></span><span id="rewritePattern"><span class="annot"><span class="annottext">rewritePattern :: ByteString
+-&gt; (Operation -&gt; PatternRewriter -&gt; IO LogicalResult)
+-&gt; RewritePattern
+</span><a href="MLIR.Native.Rewrite.html#rewritePattern"><span class="hs-identifier hs-var hs-var">rewritePattern</span></a></span></span><span> </span><span id="local-6989586621679686446"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679686446"><span class="hs-identifier hs-var">root</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
+-&gt; Int
+-&gt; [ByteString]
+-&gt; (Operation -&gt; PatternRewriter -&gt; IO LogicalResult)
+-&gt; RewritePattern
+</span><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-var">RewritePattern</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679686446"><span class="hs-identifier hs-var">root</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">1</span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-114"></span><span>
+</span><span id="line-115"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-116"></span><span class="hs-comment">-- Pattern sets</span><span>
+</span><span id="line-117"></span><span>
+</span><span id="line-118"></span><span class="annot"><span class="hs-comment">-- | A mutable set of rewrite patterns.</span></span><span>
+</span><span id="line-119"></span><span class="hs-keyword">data</span><span> </span><span id="RewritePatternSet"><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-var">RewritePatternSet</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="RewritePatternSet"><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-var">RewritePatternSet</span></a></span></span><span>
+</span><span id="line-120"></span><span>  </span><span class="hs-special">{</span><span> </span><span id="rawPatternSet"><span class="annot"><span class="annottext">RewritePatternSet -&gt; RawRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#rawPatternSet"><span class="hs-identifier hs-var hs-var">rawPatternSet</span></a></span></span><span>        </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#RawRewritePatternSet"><span class="hs-identifier hs-type">RawRewritePatternSet</span></a></span><span>
+</span><span id="line-121"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ The underlying native pattern set.</span></span><span>
+</span><span id="line-122"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="patternSetErrorSlot"><span class="annot"><span class="annottext">RewritePatternSet -&gt; ErrorSlot
+</span><a href="MLIR.Native.Rewrite.html#patternSetErrorSlot"><span class="hs-identifier hs-var hs-var">patternSetErrorSlot</span></a></span></span><span>  </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span>
+</span><span id="line-123"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ Receives exceptions thrown by Haskell patterns in this set.</span></span><span>
+</span><span id="line-124"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="patternSetExtraSlots"><span class="annot"><span class="annottext">RewritePatternSet -&gt; IORef [ErrorSlot]
+</span><a href="MLIR.Native.Rewrite.html#patternSetExtraSlots"><span class="hs-identifier hs-var hs-var">patternSetExtraSlots</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IORef</span></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-125"></span><span>  </span><span class="hs-special">}</span><span>
+</span><span id="line-126"></span><span>
+</span><span id="line-127"></span><span class="annot"><span class="hs-comment">-- | An immutable, optimized set of rewrite patterns ready to be applied.</span></span><span>
+</span><span id="line-128"></span><span class="hs-keyword">data</span><span> </span><span id="FrozenRewritePatternSet"><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-var">FrozenRewritePatternSet</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="FrozenRewritePatternSet"><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-var">FrozenRewritePatternSet</span></a></span></span><span>
+</span><span id="line-129"></span><span>  </span><span class="hs-special">{</span><span> </span><span id="frozenRawSet"><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; RawFrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#frozenRawSet"><span class="hs-identifier hs-var hs-var">frozenRawSet</span></a></span></span><span>     </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#RawFrozenRewritePatternSet"><span class="hs-identifier hs-type">RawFrozenRewritePatternSet</span></a></span><span>
+</span><span id="line-130"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ The underlying native frozen pattern set.</span></span><span>
+</span><span id="line-131"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="frozenErrorSlots"><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; [ErrorSlot]
+</span><a href="MLIR.Native.Rewrite.html#frozenErrorSlots"><span class="hs-identifier hs-var hs-var">frozenErrorSlots</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-132"></span><span>    </span><span class="annot"><span class="hs-comment">-- ^ Slots checked for pending exceptions after applying the patterns.</span></span><span>
+</span><span id="line-133"></span><span>  </span><span class="hs-special">}</span><span>
+</span><span id="line-134"></span><span>
+</span><span id="line-135"></span><span class="annot"><span class="hs-comment">-- | Create an empty pattern set.</span></span><span>
+</span><span id="line-136"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#createRewritePatternSet"><span class="hs-identifier hs-type">createRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span>
+</span><span id="line-137"></span><span id="createRewritePatternSet"><span class="annot"><span class="annottext">createRewritePatternSet :: Context -&gt; IO RewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#createRewritePatternSet"><span class="hs-identifier hs-var hs-var">createRewritePatternSet</span></a></span></span><span> </span><span id="local-6989586621679686450"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679686450"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-138"></span><span>  </span><span id="local-6989586621679686451"><span class="annot"><span class="annottext">RawRewritePatternSet
+</span><a href="#local-6989586621679686451"><span class="hs-identifier hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="">[C.exp| MlirRewritePatternSet { mlirRewritePatternSetCreate($(MlirContext ctx)) } |]</span></span><span>
+</span><span id="line-139"></span><span>  </span><span class="annot"><span class="annottext">RawRewritePatternSet
+-&gt; ErrorSlot -&gt; IORef [ErrorSlot] -&gt; RewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-var">RewritePatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RawRewritePatternSet
+</span><a href="#local-6989586621679686451"><span class="hs-identifier hs-var">raw</span></a></span><span> </span><span class="annot"><span class="annottext">(ErrorSlot -&gt; IORef [ErrorSlot] -&gt; RewritePatternSet)
+-&gt; IO ErrorSlot -&gt; IO (IORef [ErrorSlot] -&gt; RewritePatternSet)
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">IO ErrorSlot
+</span><a href="MLIR.Native.Callback.html#newErrorSlot"><span class="hs-identifier hs-var">newErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">IO (IORef [ErrorSlot] -&gt; RewritePatternSet)
+-&gt; IO (IORef [ErrorSlot]) -&gt; IO RewritePatternSet
+forall a b. IO (a -&gt; b) -&gt; IO a -&gt; IO b
+forall (f :: * -&gt; *) a b. Applicative f =&gt; f (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;*&gt;</span></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot] -&gt; IO (IORef [ErrorSlot])
+forall a. a -&gt; IO (IORef a)
+</span><span class="hs-identifier hs-var">newIORef</span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-140"></span><span>
+</span><span id="line-141"></span><span class="annot"><span class="hs-comment">-- | Destroy a pattern set that has not been frozen.</span></span><span>
+</span><span id="line-142"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#destroyRewritePatternSet"><span class="hs-identifier hs-type">destroyRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-143"></span><span id="destroyRewritePatternSet"><span class="annot"><span class="annottext">destroyRewritePatternSet :: RewritePatternSet -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#destroyRewritePatternSet"><span class="hs-identifier hs-var hs-var">destroyRewritePatternSet</span></a></span></span><span> </span><span id="local-6989586621679686458"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686458"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-144"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686459"><span class="annot"><span class="annottext">raw :: RawRewritePatternSet
+</span><a href="#local-6989586621679686459"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; RawRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#rawPatternSet"><span class="hs-identifier hs-var">rawPatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686458"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-145"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirRewritePatternSetDestroy($(MlirRewritePatternSet raw)) } |]</span></span><span>
+</span><span id="line-146"></span><span>
+</span><span id="line-147"></span><span class="hs-comment">-- | Register an additional error slot whose exceptions should be rethrown by</span><span>
+</span><span id="line-148"></span><span class="hs-comment">-- drivers applying this set (used by the conversion bindings).</span><span>
+</span><span id="line-149"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#addPatternSetErrorSlot"><span class="hs-identifier hs-type">addPatternSetErrorSlot</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#ErrorSlot"><span class="hs-identifier hs-type">ErrorSlot</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-150"></span><span id="addPatternSetErrorSlot"><span class="annot"><span class="annottext">addPatternSetErrorSlot :: RewritePatternSet -&gt; ErrorSlot -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#addPatternSetErrorSlot"><span class="hs-identifier hs-var hs-var">addPatternSetErrorSlot</span></a></span></span><span> </span><span id="local-6989586621679686463"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686463"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span id="local-6989586621679686464"><span class="annot"><span class="annottext">ErrorSlot
+</span><a href="#local-6989586621679686464"><span class="hs-identifier hs-var">slot</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IORef [ErrorSlot] -&gt; ([ErrorSlot] -&gt; [ErrorSlot]) -&gt; IO ()
+forall a. IORef a -&gt; (a -&gt; a) -&gt; IO ()
+</span><span class="hs-identifier hs-var">modifyIORef'</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">RewritePatternSet -&gt; IORef [ErrorSlot]
+</span><a href="MLIR.Native.Rewrite.html#patternSetExtraSlots"><span class="hs-identifier hs-var">patternSetExtraSlots</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686463"><span class="hs-identifier hs-var">set</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686466"><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679686466"><span class="hs-identifier hs-var">slots</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span>
+</span><span id="line-151"></span><span>  </span><span class="hs-keyword">if</span><span> </span><span class="annot"><span class="annottext">ErrorSlot
+</span><a href="#local-6989586621679686464"><span class="hs-identifier hs-var">slot</span></a></span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; [ErrorSlot] -&gt; Bool
+forall a. Eq a =&gt; a -&gt; [a] -&gt; Bool
+forall (t :: * -&gt; *) a. (Foldable t, Eq a) =&gt; a -&gt; t a -&gt; Bool
+</span><span class="hs-operator hs-var">`elem`</span></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679686466"><span class="hs-identifier hs-var">slots</span></a></span><span> </span><span class="hs-keyword">then</span><span> </span><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679686466"><span class="hs-identifier hs-var">slots</span></a></span><span> </span><span class="hs-keyword">else</span><span> </span><span class="annot"><span class="annottext">ErrorSlot
+</span><a href="#local-6989586621679686464"><span class="hs-identifier hs-var">slot</span></a></span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; [ErrorSlot] -&gt; [ErrorSlot]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679686466"><span class="hs-identifier hs-var">slots</span></a></span><span>
+</span><span id="line-152"></span><span>
+</span><span id="line-153"></span><span class="annot"><span class="hs-comment">-- | Transfer ownership of a native pattern to the set.</span></span><span>
+</span><span id="line-154"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#addRawRewritePattern"><span class="hs-identifier hs-type">addRawRewritePattern</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#RawRewritePattern"><span class="hs-identifier hs-type">RawRewritePattern</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-155"></span><span id="addRawRewritePattern"><span class="annot"><span class="annottext">addRawRewritePattern :: RewritePatternSet -&gt; RawRewritePattern -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#addRawRewritePattern"><span class="hs-identifier hs-var hs-var">addRawRewritePattern</span></a></span></span><span> </span><span id="local-6989586621679686468"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686468"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span id="local-6989586621679686469"><span class="annot"><span class="annottext">RawRewritePattern
+</span><a href="#local-6989586621679686469"><span class="hs-identifier hs-var">rawPattern</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-156"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686470"><span class="annot"><span class="annottext">raw :: RawRewritePatternSet
+</span><a href="#local-6989586621679686470"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; RawRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#rawPatternSet"><span class="hs-identifier hs-var">rawPatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686468"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-157"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
+    mlirRewritePatternSetAdd($(MlirRewritePatternSet raw), $(MlirRewritePattern rawPattern))
+  } |]</span></span><span>
+</span><span id="line-160"></span><span>
+</span><span id="line-161"></span><span class="annot"><span class="hs-comment">-- | Add a Haskell pattern to the set.</span></span><span>
+</span><span id="line-162"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#addRewritePattern"><span class="hs-identifier hs-type">addRewritePattern</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-type">RewritePattern</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-163"></span><span id="addRewritePattern"><span class="annot"><span class="annottext">addRewritePattern :: RewritePatternSet -&gt; RewritePattern -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#addRewritePattern"><span class="hs-identifier hs-var hs-var">addRewritePattern</span></a></span></span><span> </span><span id="local-6989586621679686476"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686476"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-type">RewritePattern</span></a></span><span class="hs-special">{</span><span id="local-6989586621679686477"><span id="local-6989586621679686478"><span id="local-6989586621679686479"><span id="local-6989586621679686480"><span class="annot"><span class="annottext">Int
+[ByteString]
+ByteString
+Operation -&gt; PatternRewriter -&gt; IO LogicalResult
+patternRootName :: RewritePattern -&gt; ByteString
+patternBenefit :: RewritePattern -&gt; Int
+patternGeneratedOps :: RewritePattern -&gt; [ByteString]
+patternMatchAndRewrite :: RewritePattern -&gt; Operation -&gt; PatternRewriter -&gt; IO LogicalResult
+patternRootName :: ByteString
+patternBenefit :: Int
+patternGeneratedOps :: [ByteString]
+patternMatchAndRewrite :: Operation -&gt; PatternRewriter -&gt; IO LogicalResult
+</span><a href="MLIR.Native.Rewrite.html#patternRootName"><span class="hs-glyph hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">..</span></a></span></span></span></span></span><span class="hs-special">}</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-164"></span><span>  </span><span class="annot"><span class="annottext">Bool -&gt; IO () -&gt; IO ()
+forall (f :: * -&gt; *). Applicative f =&gt; Bool -&gt; f () -&gt; f ()
+</span><span class="hs-identifier hs-var">when</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686478"><span class="hs-identifier hs-var">patternBenefit</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Bool
+forall a. Ord a =&gt; a -&gt; a -&gt; Bool
+</span><span class="hs-operator hs-var">&lt;</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">0</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">(IO () -&gt; IO ()) -&gt; IO () -&gt; IO ()
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span>
+</span><span id="line-165"></span><span>    </span><span class="annot"><span class="annottext">[Char] -&gt; IO ()
+forall a. HasCallStack =&gt; [Char] -&gt; a
+</span><span class="hs-identifier hs-var">error</span></span><span> </span><span class="annot"><span class="annottext">([Char] -&gt; IO ()) -&gt; [Char] -&gt; IO ()
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">[Char]
+</span><span class="hs-string">&quot;addRewritePattern: patternBenefit must be non-negative, got &quot;</span></span><span> </span><span class="annot"><span class="annottext">[Char] -&gt; [Char] -&gt; [Char]
+forall a. Semigroup a =&gt; a -&gt; a -&gt; a
+</span><span class="hs-operator hs-var">&lt;&gt;</span></span><span> </span><span class="annot"><span class="annottext">Int -&gt; [Char]
+forall a. Show a =&gt; a -&gt; [Char]
+</span><span class="hs-identifier hs-var">show</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686478"><span class="hs-identifier hs-var">patternBenefit</span></a></span><span>
+</span><span id="line-166"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686485"><span class="annot"><span class="annottext">raw :: RawRewritePatternSet
+</span><a href="#local-6989586621679686485"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; RawRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#rawPatternSet"><span class="hs-identifier hs-var">rawPatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686476"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-167"></span><span>      </span><span id="local-6989586621679686486"><span class="annot"><span class="annottext">slot :: ErrorSlot
+</span><a href="#local-6989586621679686486"><span class="hs-identifier hs-var hs-var">slot</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; ErrorSlot
+</span><a href="MLIR.Native.Rewrite.html#patternSetErrorSlot"><span class="hs-identifier hs-var">patternSetErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686476"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-168"></span><span>      </span><span class="annot"><a href="#local-6989586621679686487"><span class="hs-identifier hs-type">callback</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback2"><span class="hs-identifier hs-type">Callback2</span></a></span><span>
+</span><span id="line-169"></span><span>      </span><span id="local-6989586621679686487"><span class="annot"><span class="annottext">callback :: Callback2
+</span><a href="#local-6989586621679686487"><span class="hs-identifier hs-var hs-var">callback</span></a></span></span><span> </span><span id="local-6989586621679686488"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679686488"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span id="local-6989586621679686489"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679686489"><span class="hs-identifier hs-var">rewriter</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; CInt -&gt; IO CInt -&gt; IO CInt
+forall a. ErrorSlot -&gt; a -&gt; IO a -&gt; IO a
+</span><a href="MLIR.Native.Callback.html#guarded"><span class="hs-identifier hs-var">guarded</span></a></span><span> </span><span class="annot"><span class="annottext">ErrorSlot
+</span><a href="#local-6989586621679686486"><span class="hs-identifier hs-var">slot</span></a></span><span> </span><span class="annot"><span class="annottext">CInt
+</span><span class="hs-number">0</span></span><span> </span><span class="annot"><span class="annottext">(IO CInt -&gt; IO CInt) -&gt; IO CInt -&gt; IO CInt
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">LogicalResult -&gt; CInt
+</span><a href="MLIR.Native.Callback.html#logicalResultToCInt"><span class="hs-identifier hs-var">logicalResultToCInt</span></a></span><span> </span><span class="annot"><span class="annottext">(LogicalResult -&gt; CInt) -&gt; IO LogicalResult -&gt; IO CInt
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span>
+</span><span id="line-170"></span><span>        </span><span class="annot"><span class="annottext">Operation -&gt; PatternRewriter -&gt; IO LogicalResult
+</span><a href="#local-6989586621679686480"><span class="hs-identifier hs-var">patternMatchAndRewrite</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Ptr MlirOperationObject -&gt; Operation
+</span><a href="MLIR.Native.FFI.html#OperationPtr"><span class="hs-identifier hs-var">OperationPtr</span></a></span><span> </span><span class="annot"><span class="annottext">(Ptr MlirOperationObject -&gt; Operation)
+-&gt; Ptr MlirOperationObject -&gt; Operation
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">Ptr () -&gt; Ptr MlirOperationObject
+forall a b. Ptr a -&gt; Ptr b
+</span><span class="hs-identifier hs-var">castPtr</span></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679686488"><span class="hs-identifier hs-var">op</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Ptr MlirPatternRewriterObject -&gt; PatternRewriter
+</span><a href="MLIR.Native.FFI.html#PatternRewriterPtr"><span class="hs-identifier hs-var">PatternRewriterPtr</span></a></span><span> </span><span class="annot"><span class="annottext">(Ptr MlirPatternRewriterObject -&gt; PatternRewriter)
+-&gt; Ptr MlirPatternRewriterObject -&gt; PatternRewriter
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">Ptr () -&gt; Ptr MlirPatternRewriterObject
+forall a b. Ptr a -&gt; Ptr b
+</span><span class="hs-identifier hs-var">castPtr</span></span><span> </span><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679686489"><span class="hs-identifier hs-var">rewriter</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-171"></span><span>      </span><span id="local-6989586621679686495"><span class="annot"><span class="annottext">benefit :: CUInt
+</span><a href="#local-6989586621679686495"><span class="hs-identifier hs-var hs-var">benefit</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CUInt
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686478"><span class="hs-identifier hs-var">patternBenefit</span></a></span><span>
+</span><span id="line-172"></span><span>  </span><span class="annot"><span class="annottext">ContT () IO () -&gt; IO ()
+forall (m :: * -&gt; *) r. Monad m =&gt; ContT r m r -&gt; m r
+</span><span class="hs-identifier hs-var">evalContT</span></span><span> </span><span class="annot"><span class="annottext">(ContT () IO () -&gt; IO ()) -&gt; ContT () IO () -&gt; IO ()
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-173"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679686497"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679686497"><span class="hs-identifier hs-var">rootPtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686498"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686498"><span class="hs-identifier hs-var">rootLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">(((Ptr CChar, Int) -&gt; IO ()) -&gt; IO ())
+-&gt; ContT () IO (Ptr CChar, Int)
+forall {k} (r :: k) (m :: k -&gt; *) a.
+((a -&gt; m r) -&gt; m r) -&gt; ContT r m a
+</span><span class="hs-identifier hs-var">ContT</span></span><span> </span><span class="annot"><span class="annottext">((((Ptr CChar, Int) -&gt; IO ()) -&gt; IO ())
+ -&gt; ContT () IO (Ptr CChar, Int))
+-&gt; (((Ptr CChar, Int) -&gt; IO ()) -&gt; IO ())
+-&gt; ContT () IO (Ptr CChar, Int)
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ((Ptr CChar, Int) -&gt; IO ()) -&gt; IO ()
+forall a. ByteString -&gt; ((Ptr CChar, Int) -&gt; IO a) -&gt; IO a
+</span><span class="hs-identifier hs-var">BS.unsafeUseAsCStringLen</span></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679686477"><span class="hs-identifier hs-var">patternRootName</span></a></span><span>
+</span><span id="line-174"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686501"><span class="annot"><span class="annottext">rootLenC :: CSize
+</span><a href="#local-6989586621679686501"><span class="hs-identifier hs-var hs-var">rootLenC</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CSize
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686498"><span class="hs-identifier hs-var">rootLen</span></a></span><span>
+</span><span id="line-175"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679686502"><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679686502"><span class="hs-identifier hs-var">numGenerated</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686503"><span class="annot"><span class="annottext">Ptr (Ptr CChar)
+</span><a href="#local-6989586621679686503"><span class="hs-identifier hs-var">generatedPtrs</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686504"><span class="annot"><span class="annottext">Ptr CSize
+</span><a href="#local-6989586621679686504"><span class="hs-identifier hs-var">generatedLens</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[ByteString] -&gt; ContT () IO (CIntPtr, Ptr (Ptr CChar), Ptr CSize)
+forall r.
+[ByteString] -&gt; ContT r IO (CIntPtr, Ptr (Ptr CChar), Ptr CSize)
+</span><a href="MLIR.Native.Rewrite.html#withStrings"><span class="hs-identifier hs-var">withStrings</span></a></span><span> </span><span class="annot"><span class="annottext">[ByteString]
+</span><a href="#local-6989586621679686479"><span class="hs-identifier hs-var">patternGeneratedOps</span></a></span><span>
+</span><span id="line-176"></span><span>    </span><span class="hs-comment">-- The pattern owns the user data from here on and frees it on destruction.</span><span>
+</span><span id="line-177"></span><span>    </span><span class="annot"><span class="annottext">IO () -&gt; ContT () IO ()
+forall a. IO a -&gt; ContT () IO a
+forall (m :: * -&gt; *) a. MonadIO m =&gt; IO a -&gt; m a
+</span><span class="hs-identifier hs-var">liftIO</span></span><span> </span><span class="annot"><span class="annottext">(IO () -&gt; ContT () IO ()) -&gt; IO () -&gt; ContT () IO ()
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">IO () -&gt; IO ()
+forall a. IO a -&gt; IO a
+</span><span class="hs-identifier hs-var">mask_</span></span><span> </span><span class="annot"><span class="annottext">(IO () -&gt; IO ()) -&gt; IO () -&gt; IO ()
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-178"></span><span>      </span><span id="local-6989586621679686506"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679686506"><span class="hs-identifier hs-var">userData</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Callback2 -&gt; IO (Ptr ())
+forall a. a -&gt; IO (Ptr ())
+</span><a href="MLIR.Native.Callback.html#newUserData"><span class="hs-identifier hs-var">newUserData</span></a></span><span> </span><span class="annot"><span class="annottext">Callback2
+</span><a href="#local-6989586621679686487"><span class="hs-identifier hs-var">callback</span></a></span><span>
+</span><span id="line-179"></span><span>      </span><span class="annot"><span class="">[C.block| void {
+        intptr_t n = $(intptr_t numGenerated);
+        MlirStringRef generated[n &gt; 0 ? n : 1];
+        for (intptr_t i = 0; i &lt; n; ++i)
+          generated[i] = mlirStringRefCreate($(const char** generatedPtrs)[i],
+                                             $(size_t* generatedLens)[i]);
+        MlirRewritePatternCallbacks callbacks = {
+          NULL, HaskellMlirFreeUserData, HaskellMlirRewritePatternMatch};
+        MlirRewritePattern pattern = mlirOpRewritePatternCreate(
+            mlirStringRefCreate($(const char* rootPtr), $(size_t rootLenC)),
+            $(unsigned benefit),
+            mlirRewritePatternSetGetContext($(MlirRewritePatternSet raw)),
+            callbacks, $(void* userData), (size_t)n, generated);
+        mlirRewritePatternSetAdd($(MlirRewritePatternSet raw), pattern);
+      } |]</span></span><span>
+</span><span id="line-194"></span><span>
+</span><span id="line-195"></span><span class="hs-comment">-- | Create a pattern set from the PDL patterns (@pdl.pattern@ operations) in</span><span>
+</span><span id="line-196"></span><span class="hs-comment">-- a module. The module is consumed: it is owned by the pattern set from now</span><span>
+</span><span id="line-197"></span><span class="hs-comment">-- on and must not be destroyed by the caller. Haskell patterns can be added</span><span>
+</span><span id="line-198"></span><span class="hs-comment">-- to the resulting set as usual.</span><span>
+</span><span id="line-199"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#createPDLPatternSet"><span class="hs-identifier hs-type">createPDLPatternSet</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Module"><span class="hs-identifier hs-type">Module</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span>
+</span><span id="line-200"></span><span id="createPDLPatternSet"><span class="annot"><span class="annottext">createPDLPatternSet :: Module -&gt; IO RewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#createPDLPatternSet"><span class="hs-identifier hs-var hs-var">createPDLPatternSet</span></a></span></span><span> </span><span id="local-6989586621679686527"><span class="annot"><span class="annottext">Module
+</span><a href="#local-6989586621679686527"><span class="hs-identifier hs-var">m</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-201"></span><span>  </span><span id="local-6989586621679686528"><span class="annot"><span class="annottext">RawRewritePatternSet
+</span><a href="#local-6989586621679686528"><span class="hs-identifier hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="">[C.block| MlirRewritePatternSet {
+    MlirPDLPatternModule pdl = mlirPDLPatternModuleFromModule($(MlirModule m));
+    MlirRewritePatternSet set = mlirRewritePatternSetFromPDLPatternModule(pdl);
+    mlirPDLPatternModuleDestroy(pdl);
+    return set;
+  } |]</span></span><span>
+</span><span id="line-207"></span><span>  </span><span class="annot"><span class="annottext">RawRewritePatternSet
+-&gt; ErrorSlot -&gt; IORef [ErrorSlot] -&gt; RewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-var">RewritePatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RawRewritePatternSet
+</span><a href="#local-6989586621679686528"><span class="hs-identifier hs-var">raw</span></a></span><span> </span><span class="annot"><span class="annottext">(ErrorSlot -&gt; IORef [ErrorSlot] -&gt; RewritePatternSet)
+-&gt; IO ErrorSlot -&gt; IO (IORef [ErrorSlot] -&gt; RewritePatternSet)
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">IO ErrorSlot
+</span><a href="MLIR.Native.Callback.html#newErrorSlot"><span class="hs-identifier hs-var">newErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">IO (IORef [ErrorSlot] -&gt; RewritePatternSet)
+-&gt; IO (IORef [ErrorSlot]) -&gt; IO RewritePatternSet
+forall a b. IO (a -&gt; b) -&gt; IO a -&gt; IO b
+forall (f :: * -&gt; *) a b. Applicative f =&gt; f (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;*&gt;</span></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot] -&gt; IO (IORef [ErrorSlot])
+forall a. a -&gt; IO (IORef a)
+</span><span class="hs-identifier hs-var">newIORef</span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-208"></span><span>
+</span><span id="line-209"></span><span class="hs-comment">-- | Freeze the PDL patterns defined in a module and run an action with them,</span><span>
+</span><span id="line-210"></span><span class="hs-comment">-- destroying the frozen set afterwards. The module is consumed (do not pair</span><span>
+</span><span id="line-211"></span><span class="hs-comment">-- with 'MLIR.Native.withParsedModule').</span><span>
+</span><span id="line-212"></span><span id="local-6989586621679686307"><span class="annot"><a href="MLIR.Native.Rewrite.html#withFrozenPDLPatterns"><span class="hs-identifier hs-type">withFrozenPDLPatterns</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Module"><span class="hs-identifier hs-type">Module</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686307"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686307"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-213"></span><span id="withFrozenPDLPatterns"><span class="annot"><span class="annottext">withFrozenPDLPatterns :: forall a. Module -&gt; (FrozenRewritePatternSet -&gt; IO a) -&gt; IO a
+</span><a href="MLIR.Native.Rewrite.html#withFrozenPDLPatterns"><span class="hs-identifier hs-var hs-var">withFrozenPDLPatterns</span></a></span></span><span> </span><span id="local-6989586621679686533"><span class="annot"><span class="annottext">Module
+</span><a href="#local-6989586621679686533"><span class="hs-identifier hs-var">m</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO FrozenRewritePatternSet
+-&gt; (FrozenRewritePatternSet -&gt; IO ())
+-&gt; (FrozenRewritePatternSet -&gt; IO a)
+-&gt; IO a
+forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
+</span><span class="hs-identifier hs-var">bracket</span></span><span> </span><span class="annot"><span class="annottext">IO FrozenRewritePatternSet
+</span><a href="#local-6989586621679686534"><span class="hs-identifier hs-var">create</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#destroyFrozenRewritePatternSet"><span class="hs-identifier hs-var">destroyFrozenRewritePatternSet</span></a></span><span>
+</span><span id="line-214"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-215"></span><span>    </span><span id="local-6989586621679686534"><span class="annot"><span class="annottext">create :: IO FrozenRewritePatternSet
+</span><a href="#local-6989586621679686534"><span class="hs-identifier hs-var hs-var">create</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Module -&gt; IO RewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#createPDLPatternSet"><span class="hs-identifier hs-var">createPDLPatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">Module
+</span><a href="#local-6989586621679686533"><span class="hs-identifier hs-var">m</span></a></span><span> </span><span class="annot"><span class="annottext">IO RewritePatternSet
+-&gt; (RewritePatternSet -&gt; IO FrozenRewritePatternSet)
+-&gt; IO FrozenRewritePatternSet
+forall a b. IO a -&gt; (a -&gt; IO b) -&gt; IO b
+forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; (a -&gt; m b) -&gt; m b
+</span><span class="hs-operator hs-var">&gt;&gt;=</span></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; IO FrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#freezeRewritePatternSet"><span class="hs-identifier hs-var">freezeRewritePatternSet</span></a></span><span>
+</span><span id="line-216"></span><span>
+</span><span id="line-217"></span><span class="hs-comment">-- | Freeze the patterns. The original set is consumed and must not be used</span><span>
+</span><span id="line-218"></span><span class="hs-comment">-- or destroyed afterwards.</span><span>
+</span><span id="line-219"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#freezeRewritePatternSet"><span class="hs-identifier hs-type">freezeRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span>
+</span><span id="line-220"></span><span id="freezeRewritePatternSet"><span class="annot"><span class="annottext">freezeRewritePatternSet :: RewritePatternSet -&gt; IO FrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#freezeRewritePatternSet"><span class="hs-identifier hs-var hs-var">freezeRewritePatternSet</span></a></span></span><span> </span><span id="local-6989586621679686535"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686535"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-221"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686536"><span class="annot"><span class="annottext">raw :: RawRewritePatternSet
+</span><a href="#local-6989586621679686536"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; RawRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#rawPatternSet"><span class="hs-identifier hs-var">rawPatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686535"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-222"></span><span>  </span><span id="local-6989586621679686537"><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679686537"><span class="hs-identifier hs-var">extra</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IORef [ErrorSlot] -&gt; IO [ErrorSlot]
+forall a. IORef a -&gt; IO a
+</span><span class="hs-identifier hs-var">readIORef</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">RewritePatternSet -&gt; IORef [ErrorSlot]
+</span><a href="MLIR.Native.Rewrite.html#patternSetExtraSlots"><span class="hs-identifier hs-var">patternSetExtraSlots</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686535"><span class="hs-identifier hs-var">set</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-223"></span><span>  </span><span id="local-6989586621679686539"><span class="annot"><span class="annottext">RawFrozenRewritePatternSet
+</span><a href="#local-6989586621679686539"><span class="hs-identifier hs-var">frozen</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="">[C.block| MlirFrozenRewritePatternSet {
+    MlirFrozenRewritePatternSet f = mlirFreezeRewritePattern($(MlirRewritePatternSet raw));
+    mlirRewritePatternSetDestroy($(MlirRewritePatternSet raw));
+    return f;
+  } |]</span></span><span>
+</span><span id="line-228"></span><span>  </span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; IO FrozenRewritePatternSet
+forall a. a -&gt; IO a
+forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
+</span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">(FrozenRewritePatternSet -&gt; IO FrozenRewritePatternSet)
+-&gt; FrozenRewritePatternSet -&gt; IO FrozenRewritePatternSet
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">RawFrozenRewritePatternSet
+-&gt; [ErrorSlot] -&gt; FrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-var">FrozenRewritePatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RawFrozenRewritePatternSet
+</span><a href="#local-6989586621679686539"><span class="hs-identifier hs-var">frozen</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">RewritePatternSet -&gt; ErrorSlot
+</span><a href="MLIR.Native.Rewrite.html#patternSetErrorSlot"><span class="hs-identifier hs-var">patternSetErrorSlot</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686535"><span class="hs-identifier hs-var">set</span></a></span><span> </span><span class="annot"><span class="annottext">ErrorSlot -&gt; [ErrorSlot] -&gt; [ErrorSlot]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span> </span><span class="annot"><span class="annottext">[ErrorSlot]
+</span><a href="#local-6989586621679686537"><span class="hs-identifier hs-var">extra</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-229"></span><span>
+</span><span id="line-230"></span><span class="annot"><span class="hs-comment">-- | Destroy a frozen pattern set, releasing all its patterns.</span></span><span>
+</span><span id="line-231"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#destroyFrozenRewritePatternSet"><span class="hs-identifier hs-type">destroyFrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-232"></span><span id="destroyFrozenRewritePatternSet"><span class="annot"><span class="annottext">destroyFrozenRewritePatternSet :: FrozenRewritePatternSet -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#destroyFrozenRewritePatternSet"><span class="hs-identifier hs-var hs-var">destroyFrozenRewritePatternSet</span></a></span></span><span> </span><span id="local-6989586621679686545"><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686545"><span class="hs-identifier hs-var">frozen</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-233"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686546"><span class="annot"><span class="annottext">raw :: RawFrozenRewritePatternSet
+</span><a href="#local-6989586621679686546"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; RawFrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#frozenRawSet"><span class="hs-identifier hs-var">frozenRawSet</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686545"><span class="hs-identifier hs-var">frozen</span></a></span><span>
+</span><span id="line-234"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirFrozenRewritePatternSetDestroy($(MlirFrozenRewritePatternSet raw)) } |]</span></span><span>
+</span><span id="line-235"></span><span>
+</span><span id="line-236"></span><span class="annot"><span class="hs-comment">-- | Populate a fresh pattern set, freeze it, and run an action with it.</span></span><span>
+</span><span id="line-237"></span><span id="local-6989586621679686317"><span class="annot"><a href="MLIR.Native.Rewrite.html#withFrozenPatternSet"><span class="hs-identifier hs-type">withFrozenPatternSet</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span>
+</span><span id="line-238"></span><span>                     </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePatternSet"><span class="hs-identifier hs-type">RewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-239"></span><span>                     </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686317"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-240"></span><span>                     </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686317"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-241"></span><span id="withFrozenPatternSet"><span class="annot"><span class="annottext">withFrozenPatternSet :: forall a.
+Context
+-&gt; (RewritePatternSet -&gt; IO ())
+-&gt; (FrozenRewritePatternSet -&gt; IO a)
+-&gt; IO a
+</span><a href="MLIR.Native.Rewrite.html#withFrozenPatternSet"><span class="hs-identifier hs-var hs-var">withFrozenPatternSet</span></a></span></span><span> </span><span id="local-6989586621679686552"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679686552"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679686553"><span class="annot"><span class="annottext">RewritePatternSet -&gt; IO ()
+</span><a href="#local-6989586621679686553"><span class="hs-identifier hs-var">populate</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-242"></span><span>  </span><span class="annot"><span class="annottext">IO FrozenRewritePatternSet
+-&gt; (FrozenRewritePatternSet -&gt; IO ())
+-&gt; (FrozenRewritePatternSet -&gt; IO a)
+-&gt; IO a
+forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
+</span><span class="hs-identifier hs-var">bracket</span></span><span> </span><span class="annot"><span class="annottext">IO FrozenRewritePatternSet
+</span><a href="#local-6989586621679686554"><span class="hs-identifier hs-var">create</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#destroyFrozenRewritePatternSet"><span class="hs-identifier hs-var">destroyFrozenRewritePatternSet</span></a></span><span>
+</span><span id="line-243"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-244"></span><span>    </span><span id="local-6989586621679686554"><span class="annot"><span class="annottext">create :: IO FrozenRewritePatternSet
+</span><a href="#local-6989586621679686554"><span class="hs-identifier hs-var hs-var">create</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-245"></span><span>      </span><span id="local-6989586621679686555"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686555"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Context -&gt; IO RewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#createRewritePatternSet"><span class="hs-identifier hs-var">createRewritePatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679686552"><span class="hs-identifier hs-var">ctx</span></a></span><span>
+</span><span id="line-246"></span><span>      </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; IO ()
+</span><a href="#local-6989586621679686553"><span class="hs-identifier hs-var">populate</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686555"><span class="hs-identifier hs-var">set</span></a></span><span> </span><span class="annot"><span class="annottext">IO () -&gt; IO () -&gt; IO ()
+forall a b. IO a -&gt; IO b -&gt; IO a
+</span><span class="hs-operator hs-var">`onException`</span></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#destroyRewritePatternSet"><span class="hs-identifier hs-var">destroyRewritePatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686555"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-247"></span><span>      </span><span class="annot"><span class="annottext">RewritePatternSet -&gt; IO FrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#freezeRewritePatternSet"><span class="hs-identifier hs-var">freezeRewritePatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686555"><span class="hs-identifier hs-var">set</span></a></span><span>
+</span><span id="line-248"></span><span>
+</span><span id="line-249"></span><span class="annot"><span class="hs-comment">-- | Run an action with a frozen set of Haskell patterns.</span></span><span>
+</span><span id="line-250"></span><span id="local-6989586621679686321"><span class="annot"><a href="MLIR.Native.Rewrite.html#withFrozenPatterns"><span class="hs-identifier hs-type">withFrozenPatterns</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.Native.Rewrite.html#RewritePattern"><span class="hs-identifier hs-type">RewritePattern</span></a></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686321"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686321"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-251"></span><span id="withFrozenPatterns"><span class="annot"><span class="annottext">withFrozenPatterns :: forall a.
+Context
+-&gt; [RewritePattern] -&gt; (FrozenRewritePatternSet -&gt; IO a) -&gt; IO a
+</span><a href="MLIR.Native.Rewrite.html#withFrozenPatterns"><span class="hs-identifier hs-var hs-var">withFrozenPatterns</span></a></span></span><span> </span><span id="local-6989586621679686558"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679686558"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679686559"><span class="annot"><span class="annottext">[RewritePattern]
+</span><a href="#local-6989586621679686559"><span class="hs-identifier hs-var">patterns</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-252"></span><span>  </span><span class="annot"><span class="annottext">Context
+-&gt; (RewritePatternSet -&gt; IO ())
+-&gt; (FrozenRewritePatternSet -&gt; IO a)
+-&gt; IO a
+forall a.
+Context
+-&gt; (RewritePatternSet -&gt; IO ())
+-&gt; (FrozenRewritePatternSet -&gt; IO a)
+-&gt; IO a
+</span><a href="MLIR.Native.Rewrite.html#withFrozenPatternSet"><span class="hs-identifier hs-var">withFrozenPatternSet</span></a></span><span> </span><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679686558"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686560"><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686560"><span class="hs-identifier hs-var">set</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(RewritePattern -&gt; IO ()) -&gt; [RewritePattern] -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+(a -&gt; m b) -&gt; t a -&gt; m ()
+</span><span class="hs-identifier hs-var">mapM_</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">RewritePatternSet -&gt; RewritePattern -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#addRewritePattern"><span class="hs-identifier hs-var">addRewritePattern</span></a></span><span> </span><span class="annot"><span class="annottext">RewritePatternSet
+</span><a href="#local-6989586621679686560"><span class="hs-identifier hs-var">set</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[RewritePattern]
+</span><a href="#local-6989586621679686559"><span class="hs-identifier hs-var">patterns</span></a></span><span>
+</span><span id="line-253"></span><span>
+</span><span id="line-254"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-255"></span><span class="hs-comment">-- Greedy driver</span><span>
+</span><span id="line-256"></span><span>
+</span><span id="line-257"></span><span class="annot"><span class="hs-comment">-- | Which operations the greedy driver may rewrite.</span></span><span>
+</span><span id="line-258"></span><span class="hs-keyword">data</span><span> </span><span id="Strictness"><span class="annot"><a href="MLIR.Native.Rewrite.html#Strictness"><span class="hs-identifier hs-var">Strictness</span></a></span></span><span>
+</span><span id="line-259"></span><span>  </span><span class="hs-glyph">=</span><span> </span><span id="AnyOp"><span class="annot"><a href="MLIR.Native.Rewrite.html#AnyOp"><span class="hs-identifier hs-var">AnyOp</span></a></span></span><span>               </span><span class="annot"><span class="hs-comment">-- ^ Any operation, including newly created ones.</span></span><span>
+</span><span id="line-260"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="ExistingAndNewOps"><span class="annot"><a href="MLIR.Native.Rewrite.html#ExistingAndNewOps"><span class="hs-identifier hs-var">ExistingAndNewOps</span></a></span></span><span>   </span><span class="annot"><span class="hs-comment">-- ^ Pre-existing operations and ones created by patterns.</span></span><span>
+</span><span id="line-261"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="ExistingOps"><span class="annot"><a href="MLIR.Native.Rewrite.html#ExistingOps"><span class="hs-identifier hs-var">ExistingOps</span></a></span></span><span>         </span><span class="annot"><span class="hs-comment">-- ^ Only operations that existed when the driver started.</span></span><span>
+</span><span id="line-262"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679686566"><span id="local-6989586621679686568"><span class="annot"><span class="annottext">Strictness -&gt; Strictness -&gt; Bool
+(Strictness -&gt; Strictness -&gt; Bool)
+-&gt; (Strictness -&gt; Strictness -&gt; Bool) -&gt; Eq Strictness
+forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
+$c== :: Strictness -&gt; Strictness -&gt; Bool
+== :: Strictness -&gt; Strictness -&gt; Bool
+$c/= :: Strictness -&gt; Strictness -&gt; Bool
+/= :: Strictness -&gt; Strictness -&gt; Bool
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686573"><span id="local-6989586621679686575"><span id="local-6989586621679686579"><span class="annot"><span class="annottext">Int -&gt; Strictness -&gt; [Char] -&gt; [Char]
+[Strictness] -&gt; [Char] -&gt; [Char]
+Strictness -&gt; [Char]
+(Int -&gt; Strictness -&gt; [Char] -&gt; [Char])
+-&gt; (Strictness -&gt; [Char])
+-&gt; ([Strictness] -&gt; [Char] -&gt; [Char])
+-&gt; Show Strictness
+forall a.
+(Int -&gt; a -&gt; [Char] -&gt; [Char])
+-&gt; (a -&gt; [Char]) -&gt; ([a] -&gt; [Char] -&gt; [Char]) -&gt; Show a
+$cshowsPrec :: Int -&gt; Strictness -&gt; [Char] -&gt; [Char]
+showsPrec :: Int -&gt; Strictness -&gt; [Char] -&gt; [Char]
+$cshow :: Strictness -&gt; [Char]
+show :: Strictness -&gt; [Char]
+$cshowList :: [Strictness] -&gt; [Char] -&gt; [Char]
+showList :: [Strictness] -&gt; [Char] -&gt; [Char]
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Show</span></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686583"><span id="local-6989586621679686590"><span id="local-6989586621679686596"><span id="local-6989586621679686606"><span id="local-6989586621679686608"><span id="local-6989586621679686612"><span id="local-6989586621679686616"><span id="local-6989586621679686620"><span class="annot"><span class="annottext">Int -&gt; Strictness
+Strictness -&gt; Int
+Strictness -&gt; [Strictness]
+Strictness -&gt; Strictness
+Strictness -&gt; Strictness -&gt; [Strictness]
+Strictness -&gt; Strictness -&gt; Strictness -&gt; [Strictness]
+(Strictness -&gt; Strictness)
+-&gt; (Strictness -&gt; Strictness)
+-&gt; (Int -&gt; Strictness)
+-&gt; (Strictness -&gt; Int)
+-&gt; (Strictness -&gt; [Strictness])
+-&gt; (Strictness -&gt; Strictness -&gt; [Strictness])
+-&gt; (Strictness -&gt; Strictness -&gt; [Strictness])
+-&gt; (Strictness -&gt; Strictness -&gt; Strictness -&gt; [Strictness])
+-&gt; Enum Strictness
+forall a.
+(a -&gt; a)
+-&gt; (a -&gt; a)
+-&gt; (Int -&gt; a)
+-&gt; (a -&gt; Int)
+-&gt; (a -&gt; [a])
+-&gt; (a -&gt; a -&gt; [a])
+-&gt; (a -&gt; a -&gt; [a])
+-&gt; (a -&gt; a -&gt; a -&gt; [a])
+-&gt; Enum a
+$csucc :: Strictness -&gt; Strictness
+succ :: Strictness -&gt; Strictness
+$cpred :: Strictness -&gt; Strictness
+pred :: Strictness -&gt; Strictness
+$ctoEnum :: Int -&gt; Strictness
+toEnum :: Int -&gt; Strictness
+$cfromEnum :: Strictness -&gt; Int
+fromEnum :: Strictness -&gt; Int
+$cenumFrom :: Strictness -&gt; [Strictness]
+enumFrom :: Strictness -&gt; [Strictness]
+$cenumFromThen :: Strictness -&gt; Strictness -&gt; [Strictness]
+enumFromThen :: Strictness -&gt; Strictness -&gt; [Strictness]
+$cenumFromTo :: Strictness -&gt; Strictness -&gt; [Strictness]
+enumFromTo :: Strictness -&gt; Strictness -&gt; [Strictness]
+$cenumFromThenTo :: Strictness -&gt; Strictness -&gt; Strictness -&gt; [Strictness]
+enumFromThenTo :: Strictness -&gt; Strictness -&gt; Strictness -&gt; [Strictness]
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Enum</span></span></span></span></span></span></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686624"><span id="local-6989586621679686626"><span class="annot"><span class="annottext">Strictness
+Strictness -&gt; Strictness -&gt; Bounded Strictness
+forall a. a -&gt; a -&gt; Bounded a
+$cminBound :: Strictness
+minBound :: Strictness
+$cmaxBound :: Strictness
+maxBound :: Strictness
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Bounded</span></span></span></span><span class="hs-special">)</span><span>
+</span><span id="line-263"></span><span>
+</span><span id="line-264"></span><span class="annot"><span class="hs-comment">-- | How aggressively regions are simplified after rewriting.</span></span><span>
+</span><span id="line-265"></span><span class="hs-keyword">data</span><span> </span><span id="RegionSimplificationLevel"><span class="annot"><a href="MLIR.Native.Rewrite.html#RegionSimplificationLevel"><span class="hs-identifier hs-var">RegionSimplificationLevel</span></a></span></span><span>
+</span><span id="line-266"></span><span>  </span><span class="hs-glyph">=</span><span> </span><span id="SimplifyDisabled"><span class="annot"><a href="MLIR.Native.Rewrite.html#SimplifyDisabled"><span class="hs-identifier hs-var">SimplifyDisabled</span></a></span></span><span>
+</span><span id="line-267"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="SimplifyNormal"><span class="annot"><a href="MLIR.Native.Rewrite.html#SimplifyNormal"><span class="hs-identifier hs-var">SimplifyNormal</span></a></span></span><span>
+</span><span id="line-268"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="SimplifyAggressive"><span class="annot"><a href="MLIR.Native.Rewrite.html#SimplifyAggressive"><span class="hs-identifier hs-var">SimplifyAggressive</span></a></span></span><span>
+</span><span id="line-269"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679686633"><span id="local-6989586621679686635"><span class="annot"><span class="annottext">RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool
+(RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool)
+-&gt; (RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool)
+-&gt; Eq RegionSimplificationLevel
+forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
+$c== :: RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool
+== :: RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool
+$c/= :: RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool
+/= :: RegionSimplificationLevel -&gt; RegionSimplificationLevel -&gt; Bool
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686639"><span id="local-6989586621679686641"><span id="local-6989586621679686645"><span class="annot"><span class="annottext">Int -&gt; RegionSimplificationLevel -&gt; [Char] -&gt; [Char]
+[RegionSimplificationLevel] -&gt; [Char] -&gt; [Char]
+RegionSimplificationLevel -&gt; [Char]
+(Int -&gt; RegionSimplificationLevel -&gt; [Char] -&gt; [Char])
+-&gt; (RegionSimplificationLevel -&gt; [Char])
+-&gt; ([RegionSimplificationLevel] -&gt; [Char] -&gt; [Char])
+-&gt; Show RegionSimplificationLevel
+forall a.
+(Int -&gt; a -&gt; [Char] -&gt; [Char])
+-&gt; (a -&gt; [Char]) -&gt; ([a] -&gt; [Char] -&gt; [Char]) -&gt; Show a
+$cshowsPrec :: Int -&gt; RegionSimplificationLevel -&gt; [Char] -&gt; [Char]
+showsPrec :: Int -&gt; RegionSimplificationLevel -&gt; [Char] -&gt; [Char]
+$cshow :: RegionSimplificationLevel -&gt; [Char]
+show :: RegionSimplificationLevel -&gt; [Char]
+$cshowList :: [RegionSimplificationLevel] -&gt; [Char] -&gt; [Char]
+showList :: [RegionSimplificationLevel] -&gt; [Char] -&gt; [Char]
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Show</span></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686648"><span id="local-6989586621679686654"><span id="local-6989586621679686660"><span id="local-6989586621679686670"><span id="local-6989586621679686672"><span id="local-6989586621679686675"><span id="local-6989586621679686679"><span id="local-6989586621679686683"><span class="annot"><span class="annottext">Int -&gt; RegionSimplificationLevel
+RegionSimplificationLevel -&gt; Int
+RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+RegionSimplificationLevel -&gt; RegionSimplificationLevel
+RegionSimplificationLevel
+-&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+RegionSimplificationLevel
+-&gt; RegionSimplificationLevel
+-&gt; RegionSimplificationLevel
+-&gt; [RegionSimplificationLevel]
+(RegionSimplificationLevel -&gt; RegionSimplificationLevel)
+-&gt; (RegionSimplificationLevel -&gt; RegionSimplificationLevel)
+-&gt; (Int -&gt; RegionSimplificationLevel)
+-&gt; (RegionSimplificationLevel -&gt; Int)
+-&gt; (RegionSimplificationLevel -&gt; [RegionSimplificationLevel])
+-&gt; (RegionSimplificationLevel
+    -&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel])
+-&gt; (RegionSimplificationLevel
+    -&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel])
+-&gt; (RegionSimplificationLevel
+    -&gt; RegionSimplificationLevel
+    -&gt; RegionSimplificationLevel
+    -&gt; [RegionSimplificationLevel])
+-&gt; Enum RegionSimplificationLevel
+forall a.
+(a -&gt; a)
+-&gt; (a -&gt; a)
+-&gt; (Int -&gt; a)
+-&gt; (a -&gt; Int)
+-&gt; (a -&gt; [a])
+-&gt; (a -&gt; a -&gt; [a])
+-&gt; (a -&gt; a -&gt; [a])
+-&gt; (a -&gt; a -&gt; a -&gt; [a])
+-&gt; Enum a
+$csucc :: RegionSimplificationLevel -&gt; RegionSimplificationLevel
+succ :: RegionSimplificationLevel -&gt; RegionSimplificationLevel
+$cpred :: RegionSimplificationLevel -&gt; RegionSimplificationLevel
+pred :: RegionSimplificationLevel -&gt; RegionSimplificationLevel
+$ctoEnum :: Int -&gt; RegionSimplificationLevel
+toEnum :: Int -&gt; RegionSimplificationLevel
+$cfromEnum :: RegionSimplificationLevel -&gt; Int
+fromEnum :: RegionSimplificationLevel -&gt; Int
+$cenumFrom :: RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+enumFrom :: RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+$cenumFromThen :: RegionSimplificationLevel
+-&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+enumFromThen :: RegionSimplificationLevel
+-&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+$cenumFromTo :: RegionSimplificationLevel
+-&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+enumFromTo :: RegionSimplificationLevel
+-&gt; RegionSimplificationLevel -&gt; [RegionSimplificationLevel]
+$cenumFromThenTo :: RegionSimplificationLevel
+-&gt; RegionSimplificationLevel
+-&gt; RegionSimplificationLevel
+-&gt; [RegionSimplificationLevel]
+enumFromThenTo :: RegionSimplificationLevel
+-&gt; RegionSimplificationLevel
+-&gt; RegionSimplificationLevel
+-&gt; [RegionSimplificationLevel]
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Enum</span></span></span></span></span></span></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686686"><span id="local-6989586621679686688"><span class="annot"><span class="annottext">RegionSimplificationLevel
+RegionSimplificationLevel
+-&gt; RegionSimplificationLevel -&gt; Bounded RegionSimplificationLevel
+forall a. a -&gt; a -&gt; Bounded a
+$cminBound :: RegionSimplificationLevel
+minBound :: RegionSimplificationLevel
+$cmaxBound :: RegionSimplificationLevel
+maxBound :: RegionSimplificationLevel
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Bounded</span></span></span></span><span class="hs-special">)</span><span>
+</span><span id="line-270"></span><span>
+</span><span id="line-271"></span><span class="hs-comment">-- | Configuration of 'applyPatternsGreedily'. 'Nothing' keeps the MLIR</span><span>
+</span><span id="line-272"></span><span class="hs-comment">-- default for that option.</span><span>
+</span><span id="line-273"></span><span class="hs-keyword">data</span><span> </span><span id="GreedyConfig"><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-var">GreedyConfig</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="GreedyConfig"><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-var">GreedyConfig</span></a></span></span><span>
+</span><span id="line-274"></span><span>  </span><span class="hs-special">{</span><span> </span><span id="maxIterations"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe Int
+</span><a href="MLIR.Native.Rewrite.html#maxIterations"><span class="hs-identifier hs-var hs-var">maxIterations</span></a></span></span><span>           </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span>
+</span><span id="line-275"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="maxNumRewrites"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe Int
+</span><a href="MLIR.Native.Rewrite.html#maxNumRewrites"><span class="hs-identifier hs-var hs-var">maxNumRewrites</span></a></span></span><span>          </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span>
+</span><span id="line-276"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="useTopDownTraversal"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe Bool
+</span><a href="MLIR.Native.Rewrite.html#useTopDownTraversal"><span class="hs-identifier hs-var hs-var">useTopDownTraversal</span></a></span></span><span>     </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Bool</span></span><span>
+</span><span id="line-277"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="enableFolding"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe Bool
+</span><a href="MLIR.Native.Rewrite.html#enableFolding"><span class="hs-identifier hs-var hs-var">enableFolding</span></a></span></span><span>           </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Bool</span></span><span>
+</span><span id="line-278"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="strictness"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe Strictness
+</span><a href="MLIR.Native.Rewrite.html#strictness"><span class="hs-identifier hs-var hs-var">strictness</span></a></span></span><span>              </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#Strictness"><span class="hs-identifier hs-type">Strictness</span></a></span><span>
+</span><span id="line-279"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="regionSimplification"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe RegionSimplificationLevel
+</span><a href="MLIR.Native.Rewrite.html#regionSimplification"><span class="hs-identifier hs-var hs-var">regionSimplification</span></a></span></span><span>    </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#RegionSimplificationLevel"><span class="hs-identifier hs-type">RegionSimplificationLevel</span></a></span><span>
+</span><span id="line-280"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="enableConstantCSE"><span class="annot"><span class="annottext">GreedyConfig -&gt; Maybe Bool
+</span><a href="MLIR.Native.Rewrite.html#enableConstantCSE"><span class="hs-identifier hs-var hs-var">enableConstantCSE</span></a></span></span><span>       </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Bool</span></span><span>
+</span><span id="line-281"></span><span>  </span><span class="hs-special">}</span><span> </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679686699"><span id="local-6989586621679686713"><span class="annot"><span class="annottext">GreedyConfig -&gt; GreedyConfig -&gt; Bool
+(GreedyConfig -&gt; GreedyConfig -&gt; Bool)
+-&gt; (GreedyConfig -&gt; GreedyConfig -&gt; Bool) -&gt; Eq GreedyConfig
+forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
+$c== :: GreedyConfig -&gt; GreedyConfig -&gt; Bool
+== :: GreedyConfig -&gt; GreedyConfig -&gt; Bool
+$c/= :: GreedyConfig -&gt; GreedyConfig -&gt; Bool
+/= :: GreedyConfig -&gt; GreedyConfig -&gt; Bool
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686718"><span id="local-6989586621679686732"><span id="local-6989586621679686736"><span class="annot"><span class="annottext">Int -&gt; GreedyConfig -&gt; [Char] -&gt; [Char]
+[GreedyConfig] -&gt; [Char] -&gt; [Char]
+GreedyConfig -&gt; [Char]
+(Int -&gt; GreedyConfig -&gt; [Char] -&gt; [Char])
+-&gt; (GreedyConfig -&gt; [Char])
+-&gt; ([GreedyConfig] -&gt; [Char] -&gt; [Char])
+-&gt; Show GreedyConfig
+forall a.
+(Int -&gt; a -&gt; [Char] -&gt; [Char])
+-&gt; (a -&gt; [Char]) -&gt; ([a] -&gt; [Char] -&gt; [Char]) -&gt; Show a
+$cshowsPrec :: Int -&gt; GreedyConfig -&gt; [Char] -&gt; [Char]
+showsPrec :: Int -&gt; GreedyConfig -&gt; [Char] -&gt; [Char]
+$cshow :: GreedyConfig -&gt; [Char]
+show :: GreedyConfig -&gt; [Char]
+$cshowList :: [GreedyConfig] -&gt; [Char] -&gt; [Char]
+showList :: [GreedyConfig] -&gt; [Char] -&gt; [Char]
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Show</span></span></span></span></span><span class="hs-special">)</span><span>
+</span><span id="line-282"></span><span>
+</span><span id="line-283"></span><span class="annot"><span class="hs-comment">-- | Use the MLIR defaults for every option.</span></span><span>
+</span><span id="line-284"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#defaultGreedyConfig"><span class="hs-identifier hs-type">defaultGreedyConfig</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-type">GreedyConfig</span></a></span><span>
+</span><span id="line-285"></span><span id="defaultGreedyConfig"><span class="annot"><span class="annottext">defaultGreedyConfig :: GreedyConfig
+</span><a href="MLIR.Native.Rewrite.html#defaultGreedyConfig"><span class="hs-identifier hs-var hs-var">defaultGreedyConfig</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-286"></span><span>  </span><span class="annot"><span class="annottext">Maybe Int
+-&gt; Maybe Int
+-&gt; Maybe Bool
+-&gt; Maybe Bool
+-&gt; Maybe Strictness
+-&gt; Maybe RegionSimplificationLevel
+-&gt; Maybe Bool
+-&gt; GreedyConfig
+</span><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-var">GreedyConfig</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe Int
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="annot"><span class="annottext">Maybe Int
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="annot"><span class="annottext">Maybe Bool
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="annot"><span class="annottext">Maybe Bool
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="annot"><span class="annottext">Maybe Strictness
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="annot"><span class="annottext">Maybe RegionSimplificationLevel
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="annot"><span class="annottext">Maybe Bool
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span>
+</span><span id="line-287"></span><span>
+</span><span id="line-288"></span><span id="local-6989586621679686334"><span class="annot"><a href="MLIR.Native.Rewrite.html#withGreedyConfig"><span class="hs-identifier hs-type">withGreedyConfig</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-type">GreedyConfig</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#GreedyRewriteDriverConfig"><span class="hs-identifier hs-type">GreedyRewriteDriverConfig</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686334"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686334"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-289"></span><span id="withGreedyConfig"><span class="annot"><span class="annottext">withGreedyConfig :: forall a.
+GreedyConfig -&gt; (GreedyRewriteDriverConfig -&gt; IO a) -&gt; IO a
+</span><a href="MLIR.Native.Rewrite.html#withGreedyConfig"><span class="hs-identifier hs-var hs-var">withGreedyConfig</span></a></span></span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-type">GreedyConfig</span></a></span><span class="hs-special">{</span><span id="local-6989586621679686777"><span id="local-6989586621679686778"><span id="local-6989586621679686779"><span id="local-6989586621679686780"><span id="local-6989586621679686781"><span id="local-6989586621679686782"><span id="local-6989586621679686783"><span class="annot"><span class="annottext">Maybe Bool
+Maybe Int
+Maybe RegionSimplificationLevel
+Maybe Strictness
+maxIterations :: GreedyConfig -&gt; Maybe Int
+maxNumRewrites :: GreedyConfig -&gt; Maybe Int
+useTopDownTraversal :: GreedyConfig -&gt; Maybe Bool
+enableFolding :: GreedyConfig -&gt; Maybe Bool
+strictness :: GreedyConfig -&gt; Maybe Strictness
+regionSimplification :: GreedyConfig -&gt; Maybe RegionSimplificationLevel
+enableConstantCSE :: GreedyConfig -&gt; Maybe Bool
+maxIterations :: Maybe Int
+maxNumRewrites :: Maybe Int
+useTopDownTraversal :: Maybe Bool
+enableFolding :: Maybe Bool
+strictness :: Maybe Strictness
+regionSimplification :: Maybe RegionSimplificationLevel
+enableConstantCSE :: Maybe Bool
+</span><a href="MLIR.Native.Rewrite.html#maxIterations"><span class="hs-glyph hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">..</span></a></span></span></span></span></span></span></span></span><span class="hs-special">}</span><span> </span><span id="local-6989586621679686784"><span class="annot"><span class="annottext">GreedyRewriteDriverConfig -&gt; IO a
+</span><a href="#local-6989586621679686784"><span class="hs-identifier hs-var">action</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO GreedyRewriteDriverConfig
+-&gt; (GreedyRewriteDriverConfig -&gt; IO ())
+-&gt; (GreedyRewriteDriverConfig -&gt; IO a)
+-&gt; IO a
+forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
+</span><span class="hs-identifier hs-var">bracket</span></span><span> </span><span class="annot"><span class="annottext">IO GreedyRewriteDriverConfig
+</span><a href="#local-6989586621679686785"><span class="hs-identifier hs-var">create</span></a></span><span> </span><span class="annot"><span class="annottext">GreedyRewriteDriverConfig -&gt; IO ()
+</span><a href="#local-6989586621679686786"><span class="hs-identifier hs-var">destroy</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686787"><span class="annot"><span class="annottext">GreedyRewriteDriverConfig
+</span><a href="#local-6989586621679686787"><span class="hs-identifier hs-var">config</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-290"></span><span>  </span><span class="annot"><span class="annottext">Maybe Int -&gt; (Int -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe Int
+</span><a href="#local-6989586621679686777"><span class="hs-identifier hs-var">maxIterations</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686789"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686789"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-291"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686790"><span class="annot"><span class="annottext">nativeN :: Int64
+</span><a href="#local-6989586621679686790"><span class="hs-identifier hs-var hs-var">nativeN</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int64
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686789"><span class="hs-identifier hs-var">n</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int64</span></span><span>
+</span><span id="line-292"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigSetMaxIterations(
+      $(MlirGreedyRewriteDriverConfig config), $(int64_t nativeN)) } |]</span></span><span>
+</span><span id="line-294"></span><span>  </span><span class="annot"><span class="annottext">Maybe Int -&gt; (Int -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe Int
+</span><a href="#local-6989586621679686778"><span class="hs-identifier hs-var">maxNumRewrites</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686796"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686796"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-295"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686797"><span class="annot"><span class="annottext">nativeN :: Int64
+</span><a href="#local-6989586621679686797"><span class="hs-identifier hs-var hs-var">nativeN</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int64
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679686796"><span class="hs-identifier hs-var">n</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int64</span></span><span>
+</span><span id="line-296"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigSetMaxNumRewrites(
+      $(MlirGreedyRewriteDriverConfig config), $(int64_t nativeN)) } |]</span></span><span>
+</span><span id="line-298"></span><span>  </span><span class="annot"><span class="annottext">Maybe Bool -&gt; (Bool -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe Bool
+</span><a href="#local-6989586621679686779"><span class="hs-identifier hs-var">useTopDownTraversal</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686803"><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679686803"><span class="hs-identifier hs-var">b</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-299"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686804"><span class="annot"><span class="annottext">nativeB :: CBool
+</span><a href="#local-6989586621679686804"><span class="hs-identifier hs-var hs-var">nativeB</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+forall a. Num a =&gt; Bool -&gt; a
+</span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679686803"><span class="hs-identifier hs-var">b</span></a></span><span>
+</span><span id="line-300"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigSetUseTopDownTraversal(
+      $(MlirGreedyRewriteDriverConfig config), $(bool nativeB)) } |]</span></span><span>
+</span><span id="line-302"></span><span>  </span><span class="annot"><span class="annottext">Maybe Bool -&gt; (Bool -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe Bool
+</span><a href="#local-6989586621679686780"><span class="hs-identifier hs-var">enableFolding</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686810"><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679686810"><span class="hs-identifier hs-var">b</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-303"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686811"><span class="annot"><span class="annottext">nativeB :: CBool
+</span><a href="#local-6989586621679686811"><span class="hs-identifier hs-var hs-var">nativeB</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+forall a. Num a =&gt; Bool -&gt; a
+</span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679686810"><span class="hs-identifier hs-var">b</span></a></span><span>
+</span><span id="line-304"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigEnableFolding(
+      $(MlirGreedyRewriteDriverConfig config), $(bool nativeB)) } |]</span></span><span>
+</span><span id="line-306"></span><span>  </span><span class="annot"><span class="annottext">Maybe Strictness -&gt; (Strictness -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe Strictness
+</span><a href="#local-6989586621679686781"><span class="hs-identifier hs-var">strictness</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686817"><span class="annot"><span class="annottext">Strictness
+</span><a href="#local-6989586621679686817"><span class="hs-identifier hs-var">s</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-307"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686818"><span class="annot"><span class="annottext">nativeS :: CInt
+</span><a href="#local-6989586621679686818"><span class="hs-identifier hs-var hs-var">nativeS</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CInt
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Strictness -&gt; Int
+forall a. Enum a =&gt; a -&gt; Int
+</span><span class="hs-identifier hs-var">fromEnum</span></span><span> </span><span class="annot"><span class="annottext">Strictness
+</span><a href="#local-6989586621679686817"><span class="hs-identifier hs-var">s</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-308"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigSetStrictness(
+      $(MlirGreedyRewriteDriverConfig config), (MlirGreedyRewriteStrictness)$(int nativeS)) } |]</span></span><span>
+</span><span id="line-310"></span><span>  </span><span class="annot"><span class="annottext">Maybe RegionSimplificationLevel
+-&gt; (RegionSimplificationLevel -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe RegionSimplificationLevel
+</span><a href="#local-6989586621679686782"><span class="hs-identifier hs-var">regionSimplification</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686825"><span class="annot"><span class="annottext">RegionSimplificationLevel
+</span><a href="#local-6989586621679686825"><span class="hs-identifier hs-var">l</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-311"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686826"><span class="annot"><span class="annottext">nativeL :: CInt
+</span><a href="#local-6989586621679686826"><span class="hs-identifier hs-var hs-var">nativeL</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CInt
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">RegionSimplificationLevel -&gt; Int
+forall a. Enum a =&gt; a -&gt; Int
+</span><span class="hs-identifier hs-var">fromEnum</span></span><span> </span><span class="annot"><span class="annottext">RegionSimplificationLevel
+</span><a href="#local-6989586621679686825"><span class="hs-identifier hs-var">l</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-312"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigSetRegionSimplificationLevel(
+      $(MlirGreedyRewriteDriverConfig config), (MlirGreedySimplifyRegionLevel)$(int nativeL)) } |]</span></span><span>
+</span><span id="line-314"></span><span>  </span><span class="annot"><span class="annottext">Maybe Bool -&gt; (Bool -&gt; IO ()) -&gt; IO ()
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Foldable t, Monad m) =&gt;
+t a -&gt; (a -&gt; m b) -&gt; m ()
+</span><span class="hs-identifier hs-var">forM_</span></span><span> </span><span class="annot"><span class="annottext">Maybe Bool
+</span><a href="#local-6989586621679686783"><span class="hs-identifier hs-var">enableConstantCSE</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686832"><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679686832"><span class="hs-identifier hs-var">b</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-315"></span><span>    </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686833"><span class="annot"><span class="annottext">nativeB :: CBool
+</span><a href="#local-6989586621679686833"><span class="hs-identifier hs-var hs-var">nativeB</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+forall a. Num a =&gt; Bool -&gt; a
+</span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679686832"><span class="hs-identifier hs-var">b</span></a></span><span>
+</span><span id="line-316"></span><span>    </span><span class="annot"><span class="">[C.exp| void { mlirGreedyRewriteDriverConfigEnableConstantCSE(
+      $(MlirGreedyRewriteDriverConfig config), $(bool nativeB)) } |]</span></span><span>
+</span><span id="line-318"></span><span>  </span><span class="annot"><span class="annottext">GreedyRewriteDriverConfig -&gt; IO a
+</span><a href="#local-6989586621679686784"><span class="hs-identifier hs-var">action</span></a></span><span> </span><span class="annot"><span class="annottext">GreedyRewriteDriverConfig
+</span><a href="#local-6989586621679686787"><span class="hs-identifier hs-var">config</span></a></span><span>
+</span><span id="line-319"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-320"></span><span>    </span><span id="local-6989586621679686785"><span class="annot"><span class="annottext">create :: IO GreedyRewriteDriverConfig
+</span><a href="#local-6989586621679686785"><span class="hs-identifier hs-var hs-var">create</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO GreedyRewriteDriverConfig
+</span><span class="">[C.exp| MlirGreedyRewriteDriverConfig { mlirGreedyRewriteDriverConfigCreate() } |]</span></span><span>
+</span><span id="line-321"></span><span>    </span><span id="local-6989586621679686786"><span class="annot"><span class="annottext">destroy :: GreedyRewriteDriverConfig -&gt; IO ()
+</span><a href="#local-6989586621679686786"><span class="hs-identifier hs-var hs-var">destroy</span></a></span></span><span> </span><span id="local-6989586621679686840"><span class="annot"><span class="annottext">GreedyRewriteDriverConfig
+</span><a href="#local-6989586621679686840"><span class="hs-identifier hs-var">config</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="">[C.exp| void {
+      mlirGreedyRewriteDriverConfigDestroy($(MlirGreedyRewriteDriverConfig config)) } |]</span></span><span>
+</span><span id="line-323"></span><span>
+</span><span id="line-324"></span><span class="hs-comment">-- | Apply the patterns (and fold operations) in all regions nested under the</span><span>
+</span><span id="line-325"></span><span class="hs-comment">-- operation until a fixpoint is reached. Returns 'Failure' if the rewrite did</span><span>
+</span><span id="line-326"></span><span class="hs-comment">-- not converge within the configured limits.</span><span>
+</span><span id="line-327"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#applyPatternsGreedily"><span class="hs-identifier hs-type">applyPatternsGreedily</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Operation"><span class="hs-identifier hs-type">Operation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#GreedyConfig"><span class="hs-identifier hs-type">GreedyConfig</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#LogicalResult"><span class="hs-identifier hs-type">LogicalResult</span></a></span><span>
+</span><span id="line-328"></span><span id="applyPatternsGreedily"><span class="annot"><span class="annottext">applyPatternsGreedily :: Operation
+-&gt; FrozenRewritePatternSet -&gt; GreedyConfig -&gt; IO LogicalResult
+</span><a href="MLIR.Native.Rewrite.html#applyPatternsGreedily"><span class="hs-identifier hs-var hs-var">applyPatternsGreedily</span></a></span></span><span> </span><span id="local-6989586621679686844"><span class="annot"><span class="annottext">Operation
+</span><a href="#local-6989586621679686844"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span id="local-6989586621679686845"><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686845"><span class="hs-identifier hs-var">frozen</span></a></span></span><span> </span><span id="local-6989586621679686846"><span class="annot"><span class="annottext">GreedyConfig
+</span><a href="#local-6989586621679686846"><span class="hs-identifier hs-var">cfg</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">GreedyConfig
+-&gt; (GreedyRewriteDriverConfig -&gt; IO LogicalResult)
+-&gt; IO LogicalResult
+forall a.
+GreedyConfig -&gt; (GreedyRewriteDriverConfig -&gt; IO a) -&gt; IO a
+</span><a href="MLIR.Native.Rewrite.html#withGreedyConfig"><span class="hs-identifier hs-var">withGreedyConfig</span></a></span><span> </span><span class="annot"><span class="annottext">GreedyConfig
+</span><a href="#local-6989586621679686846"><span class="hs-identifier hs-var">cfg</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686847"><span class="annot"><span class="annottext">GreedyRewriteDriverConfig
+</span><a href="#local-6989586621679686847"><span class="hs-identifier hs-var">config</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-329"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686848"><span class="annot"><span class="annottext">raw :: RawFrozenRewritePatternSet
+</span><a href="#local-6989586621679686848"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; RawFrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#frozenRawSet"><span class="hs-identifier hs-var">frozenRawSet</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686845"><span class="hs-identifier hs-var">frozen</span></a></span><span>
+</span><span id="line-330"></span><span>  </span><span class="annot"><span class="annottext">[ErrorSlot] -&gt; IO LogicalResult -&gt; IO LogicalResult
+forall a. [ErrorSlot] -&gt; IO a -&gt; IO a
+</span><a href="MLIR.Native.Callback.html#propagatingErrors"><span class="hs-identifier hs-var">propagatingErrors</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; [ErrorSlot]
+</span><a href="MLIR.Native.Rewrite.html#frozenErrorSlots"><span class="hs-identifier hs-var">frozenErrorSlots</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686845"><span class="hs-identifier hs-var">frozen</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="">[C.exp| MlirLogicalResult {
+    mlirApplyPatternsAndFoldGreedilyWithOp($(MlirOperation op),
+                                           $(MlirFrozenRewritePatternSet raw),
+                                           $(MlirGreedyRewriteDriverConfig config))
+  } |]</span></span><span>
+</span><span id="line-335"></span><span>
+</span><span id="line-336"></span><span class="hs-comment">-- | Apply the patterns in a single post-order walk, without folding or</span><span>
+</span><span id="line-337"></span><span class="hs-comment">-- iterating to a fixpoint.</span><span>
+</span><span id="line-338"></span><span class="annot"><a href="MLIR.Native.Rewrite.html#walkAndApplyPatterns"><span class="hs-identifier hs-type">walkAndApplyPatterns</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Operation"><span class="hs-identifier hs-type">Operation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Rewrite.html#FrozenRewritePatternSet"><span class="hs-identifier hs-type">FrozenRewritePatternSet</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
+</span><span id="line-339"></span><span id="walkAndApplyPatterns"><span class="annot"><span class="annottext">walkAndApplyPatterns :: Operation -&gt; FrozenRewritePatternSet -&gt; IO ()
+</span><a href="MLIR.Native.Rewrite.html#walkAndApplyPatterns"><span class="hs-identifier hs-var hs-var">walkAndApplyPatterns</span></a></span></span><span> </span><span id="local-6989586621679686857"><span class="annot"><span class="annottext">Operation
+</span><a href="#local-6989586621679686857"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span id="local-6989586621679686858"><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686858"><span class="hs-identifier hs-var">frozen</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-340"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686859"><span class="annot"><span class="annottext">raw :: RawFrozenRewritePatternSet
+</span><a href="#local-6989586621679686859"><span class="hs-identifier hs-var hs-var">raw</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; RawFrozenRewritePatternSet
+</span><a href="MLIR.Native.Rewrite.html#frozenRawSet"><span class="hs-identifier hs-var">frozenRawSet</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686858"><span class="hs-identifier hs-var">frozen</span></a></span><span>
+</span><span id="line-341"></span><span>  </span><span class="annot"><span class="annottext">[ErrorSlot] -&gt; IO () -&gt; IO ()
+forall a. [ErrorSlot] -&gt; IO a -&gt; IO a
+</span><a href="MLIR.Native.Callback.html#propagatingErrors"><span class="hs-identifier hs-var">propagatingErrors</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">FrozenRewritePatternSet -&gt; [ErrorSlot]
+</span><a href="MLIR.Native.Rewrite.html#frozenErrorSlots"><span class="hs-identifier hs-var">frozenErrorSlots</span></a></span><span> </span><span class="annot"><span class="annottext">FrozenRewritePatternSet
+</span><a href="#local-6989586621679686858"><span class="hs-identifier hs-var">frozen</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="">[C.exp| void {
+    mlirWalkAndApplyPatterns($(MlirOperation op), $(MlirFrozenRewritePatternSet raw))
+  } |]</span></span><span>
+</span><span id="line-344"></span><span>
+</span><span id="line-345"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-346"></span><span class="hs-comment">-- Utilities</span><span>
+</span><span id="line-347"></span><span>
+</span><span id="line-348"></span><span class="hs-comment">-- | Marshal a list of 'BS.ByteString's to parallel pointer and length arrays</span><span>
+</span><span id="line-349"></span><span class="hs-comment">-- for C @MlirStringRef@ construction.</span><span>
+</span><span id="line-350"></span><span id="local-6989586621679686301"><span class="annot"><a href="MLIR.Native.Rewrite.html#withStrings"><span class="hs-identifier hs-type">withStrings</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">ContT</span></span><span> </span><span class="annot"><a href="#local-6989586621679686301"><span class="hs-identifier hs-type">r</span></a></span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">C.CIntPtr</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CChar</span></span><span class="hs-special">)</span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Ptr</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CSize</span></span><span class="hs-special">)</span></span><span>
+</span><span id="line-351"></span><span id="withStrings"><span class="annot"><span class="annottext">withStrings :: forall r.
+[ByteString] -&gt; ContT r IO (CIntPtr, Ptr (Ptr CChar), Ptr CSize)
+</span><a href="MLIR.Native.Rewrite.html#withStrings"><span class="hs-identifier hs-var hs-var">withStrings</span></a></span></span><span> </span><span id="local-6989586621679686882"><span class="annot"><span class="annottext">[ByteString]
+</span><a href="#local-6989586621679686882"><span class="hs-identifier hs-var">strs</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-352"></span><span>  </span><span id="local-6989586621679686883"><span class="annot"><span class="annottext">[(Ptr CChar, Int)]
+</span><a href="#local-6989586621679686883"><span class="hs-identifier hs-var">cstrs</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">(ByteString -&gt; ContT r IO (Ptr CChar, Int))
+-&gt; [ByteString] -&gt; ContT r IO [(Ptr CChar, Int)]
+forall (t :: * -&gt; *) (m :: * -&gt; *) a b.
+(Traversable t, Monad m) =&gt;
+(a -&gt; m b) -&gt; t a -&gt; m (t b)
+forall (m :: * -&gt; *) a b. Monad m =&gt; (a -&gt; m b) -&gt; [a] -&gt; m [b]
+</span><span class="hs-identifier hs-var">mapM</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(((Ptr CChar, Int) -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr CChar, Int)
+forall {k} (r :: k) (m :: k -&gt; *) a.
+((a -&gt; m r) -&gt; m r) -&gt; ContT r m a
+</span><span class="hs-identifier hs-var">ContT</span></span><span> </span><span class="annot"><span class="annottext">((((Ptr CChar, Int) -&gt; IO r) -&gt; IO r)
+ -&gt; ContT r IO (Ptr CChar, Int))
+-&gt; (ByteString -&gt; ((Ptr CChar, Int) -&gt; IO r) -&gt; IO r)
+-&gt; ByteString
+-&gt; ContT r IO (Ptr CChar, Int)
+forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
+</span><span class="hs-operator hs-var">.</span></span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ((Ptr CChar, Int) -&gt; IO r) -&gt; IO r
+forall a. ByteString -&gt; ((Ptr CChar, Int) -&gt; IO a) -&gt; IO a
+</span><span class="hs-identifier hs-var">BS.unsafeUseAsCStringLen</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[ByteString]
+</span><a href="#local-6989586621679686882"><span class="hs-identifier hs-var">strs</span></a></span><span>
+</span><span id="line-353"></span><span>  </span><span id="local-6989586621679686886"><span class="annot"><span class="annottext">Ptr (Ptr CChar)
+</span><a href="#local-6989586621679686886"><span class="hs-identifier hs-var">ptrs</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">((Ptr (Ptr CChar) -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr (Ptr CChar))
+forall {k} (r :: k) (m :: k -&gt; *) a.
+((a -&gt; m r) -&gt; m r) -&gt; ContT r m a
+</span><span class="hs-identifier hs-var">ContT</span></span><span> </span><span class="annot"><span class="annottext">(((Ptr (Ptr CChar) -&gt; IO r) -&gt; IO r)
+ -&gt; ContT r IO (Ptr (Ptr CChar)))
+-&gt; ((Ptr (Ptr CChar) -&gt; IO r) -&gt; IO r)
+-&gt; ContT r IO (Ptr (Ptr CChar))
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">[Ptr CChar] -&gt; (Ptr (Ptr CChar) -&gt; IO r) -&gt; IO r
+forall a b. Storable a =&gt; [a] -&gt; (Ptr a -&gt; IO b) -&gt; IO b
+</span><span class="hs-identifier hs-var">withArray</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">((Ptr CChar, Int) -&gt; Ptr CChar)
+-&gt; [(Ptr CChar, Int)] -&gt; [Ptr CChar]
+forall a b. (a -&gt; b) -&gt; [a] -&gt; [b]
+</span><span class="hs-identifier hs-var">map</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, Int) -&gt; Ptr CChar
+forall a b. (a, b) -&gt; a
+</span><span class="hs-identifier hs-var">fst</span></span><span> </span><span class="annot"><span class="annottext">[(Ptr CChar, Int)]
+</span><a href="#local-6989586621679686883"><span class="hs-identifier hs-var">cstrs</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-354"></span><span>  </span><span id="local-6989586621679686889"><span class="annot"><span class="annottext">Ptr CSize
+</span><a href="#local-6989586621679686889"><span class="hs-identifier hs-var">lens</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">((Ptr CSize -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr CSize)
+forall {k} (r :: k) (m :: k -&gt; *) a.
+((a -&gt; m r) -&gt; m r) -&gt; ContT r m a
+</span><span class="hs-identifier hs-var">ContT</span></span><span> </span><span class="annot"><span class="annottext">(((Ptr CSize -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr CSize))
+-&gt; ((Ptr CSize -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr CSize)
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">[CSize] -&gt; (Ptr CSize -&gt; IO r) -&gt; IO r
+forall a b. Storable a =&gt; [a] -&gt; (Ptr a -&gt; IO b) -&gt; IO b
+</span><span class="hs-identifier hs-var">withArray</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">((Ptr CChar, Int) -&gt; CSize) -&gt; [(Ptr CChar, Int)] -&gt; [CSize]
+forall a b. (a -&gt; b) -&gt; [a] -&gt; [b]
+</span><span class="hs-identifier hs-var">map</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; CSize
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">(Int -&gt; CSize)
+-&gt; ((Ptr CChar, Int) -&gt; Int) -&gt; (Ptr CChar, Int) -&gt; CSize
+forall b c a. (b -&gt; c) -&gt; (a -&gt; b) -&gt; a -&gt; c
+</span><span class="hs-operator hs-var">.</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, Int) -&gt; Int
+forall a b. (a, b) -&gt; b
+</span><span class="hs-identifier hs-var">snd</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[(Ptr CChar, Int)]
+</span><a href="#local-6989586621679686883"><span class="hs-identifier hs-var">cstrs</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-355"></span><span>  </span><span class="annot"><span class="annottext">(CIntPtr, Ptr (Ptr CChar), Ptr CSize)
+-&gt; ContT r IO (CIntPtr, Ptr (Ptr CChar), Ptr CSize)
+forall a. a -&gt; ContT r IO a
+forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
+</span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; CIntPtr
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">(Int -&gt; CIntPtr) -&gt; Int -&gt; CIntPtr
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">[ByteString] -&gt; Int
+forall a. [a] -&gt; Int
+forall (t :: * -&gt; *) a. Foldable t =&gt; t a -&gt; Int
+</span><span class="hs-identifier hs-var">length</span></span><span> </span><span class="annot"><span class="annottext">[ByteString]
+</span><a href="#local-6989586621679686882"><span class="hs-identifier hs-var">strs</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Ptr (Ptr CChar)
+</span><a href="#local-6989586621679686886"><span class="hs-identifier hs-var">ptrs</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Ptr CSize
+</span><a href="#local-6989586621679686889"><span class="hs-identifier hs-var">lens</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-356"></span></pre></body></html>
