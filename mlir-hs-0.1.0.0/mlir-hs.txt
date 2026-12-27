@@ -1538,9 +1538,26 @@ data Type
 ArrayType :: Int -> Type -> Type
 VoidType :: Type
 LiteralStructType :: [Type] -> Type
+PointerType :: Int -> Type
 pattern Array :: Int -> Type -> Type
 pattern Void :: Type
 pattern LiteralStruct :: [Type] -> Type
+
+-- | An opaque LLVM pointer type in the given address space (0 for
+--   default).
+pattern Pointer :: Int -> Type
+
+-- | An index for <tt>llvm.getelementptr</tt>: either a constant 32-bit
+--   integer or a dynamic SSA operand.
+data GEPIndex operand
+GEPConst :: Int32 -> GEPIndex operand
+GEPDynamic :: operand -> GEPIndex operand
+
+-- | Bidirectional pattern for <tt>llvm.getelementptr</tt>.
+pattern GetElementPtr :: Location -> Type -> Type -> operand -> [GEPIndex operand] -> AbstractOperation operand
+
+-- | A builder for <tt>llvm.getelementptr</tt>.
+getelementptr :: MonadBlockBuilder m => Type -> Type -> Value -> [GEPIndex Value] -> m Value
 
 -- | A builder for <tt>llvm.freeze</tt>.
 freeze :: MonadBlockBuilder m => Value -> m Value
@@ -1870,8 +1887,11 @@ pattern Zero :: Location -> Type -> AbstractOperation operand
 
 -- | A builder for <tt>llvm.mlir.zero</tt>.
 mlir_zero :: MonadBlockBuilder m => Type -> m Value
+instance GHC.Classes.Eq operand => GHC.Classes.Eq (MLIR.AST.Dialect.LLVM.GEPIndex operand)
 instance GHC.Classes.Eq MLIR.AST.Dialect.LLVM.Type
 instance MLIR.AST.Serialize.FromAST MLIR.AST.Dialect.LLVM.Type MLIR.Native.FFI.Type
+instance GHC.Base.Functor MLIR.AST.Dialect.LLVM.GEPIndex
+instance GHC.Show.Show operand => GHC.Show.Show (MLIR.AST.Dialect.LLVM.GEPIndex operand)
 
 module MLIR.AST.Dialect.Func
 

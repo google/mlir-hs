@@ -113,22 +113,22 @@
 </span><span id="line-113"></span><span>
 </span><span id="line-114"></span><span class="annot"><a href="MLIR.Native.Pass.html#createPassManager"><span class="hs-identifier hs-type">createPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span>
 </span><span id="line-115"></span><span id="createPassManager"><span class="annot"><span class="annottext">createPassManager :: Context -&gt; IO PassManager
-</span><a href="MLIR.Native.Pass.html#createPassManager"><span class="hs-identifier hs-var hs-var">createPassManager</span></a></span></span><span> </span><span id="local-6989586621679685858"><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679685858"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#createPassManager"><span class="hs-identifier hs-var hs-var">createPassManager</span></a></span></span><span> </span><span id="local-6989586621679687215"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679687215"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-116"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirPassManager { mlirPassManagerCreate($(MlirContext ctx)) } |]</span></span><span>
 </span><span id="line-117"></span><span>
 </span><span id="line-118"></span><span class="hs-comment">-- | Create a pass manager anchored on operations with the given name (e.g.</span><span>
 </span><span id="line-119"></span><span class="hs-comment">-- @&quot;builtin.module&quot;@ or @&quot;func.func&quot;@).</span><span>
 </span><span id="line-120"></span><span class="annot"><a href="MLIR.Native.Pass.html#createPassManagerOnOperation"><span class="hs-identifier hs-type">createPassManagerOnOperation</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span>
 </span><span id="line-121"></span><span id="createPassManagerOnOperation"><span class="annot"><span class="annottext">createPassManagerOnOperation :: Context -&gt; ByteString -&gt; IO PassManager
-</span><a href="MLIR.Native.Pass.html#createPassManagerOnOperation"><span class="hs-identifier hs-var hs-var">createPassManagerOnOperation</span></a></span></span><span> </span><span id="local-6989586621679685862"><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679685862"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679685863"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685863"><span class="hs-identifier hs-var">anchor</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; (StringRef -&gt; IO PassManager) -&gt; IO PassManager
+</span><a href="MLIR.Native.Pass.html#createPassManagerOnOperation"><span class="hs-identifier hs-var hs-var">createPassManagerOnOperation</span></a></span></span><span> </span><span id="local-6989586621679687219"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679687219"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679687220"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687220"><span class="hs-identifier hs-var">anchor</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; (StringRef -&gt; IO PassManager) -&gt; IO PassManager
 forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><a href="MLIR.Native.html#withStringRef"><span class="hs-identifier hs-var">withStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685863"><span class="hs-identifier hs-var">anchor</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679685865"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679685865"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679685866"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679685866"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
+</span><a href="#local-6989586621679687220"><span class="hs-identifier hs-var">anchor</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679687222"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687222"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679687223"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687223"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
 </span><span id="line-122"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirPassManager {
     mlirPassManagerCreateOnOperation($(MlirContext ctx),
                                      (MlirStringRef){$(char* ptr), $(size_t len)})
@@ -136,50 +136,50 @@ forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><span id="line-126"></span><span>
 </span><span id="line-127"></span><span class="annot"><a href="MLIR.Native.Pass.html#destroyPassManager"><span class="hs-identifier hs-type">destroyPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-128"></span><span id="destroyPassManager"><span class="annot"><span class="annottext">destroyPassManager :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#destroyPassManager"><span class="hs-identifier hs-var hs-var">destroyPassManager</span></a></span></span><span> </span><span id="local-6989586621679685874"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685874"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#destroyPassManager"><span class="hs-identifier hs-var hs-var">destroyPassManager</span></a></span></span><span> </span><span id="local-6989586621679687231"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687231"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-129"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirPassManagerDestroy($(MlirPassManager pm)) } |]</span></span><span>
 </span><span id="line-130"></span><span>
-</span><span id="line-131"></span><span id="local-6989586621679685636"><span class="annot"><a href="MLIR.Native.Pass.html#withPassManager"><span class="hs-identifier hs-type">withPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679685636"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679685636"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-131"></span><span id="local-6989586621679686993"><span class="annot"><a href="MLIR.Native.Pass.html#withPassManager"><span class="hs-identifier hs-type">withPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686993"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686993"><span class="hs-identifier hs-type">a</span></a></span></span><span>
 </span><span id="line-132"></span><span id="withPassManager"><span class="annot"><span class="annottext">withPassManager :: forall a. Context -&gt; (PassManager -&gt; IO a) -&gt; IO a
-</span><a href="MLIR.Native.Pass.html#withPassManager"><span class="hs-identifier hs-var hs-var">withPassManager</span></a></span></span><span> </span><span id="local-6989586621679685878"><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679685878"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO PassManager
+</span><a href="MLIR.Native.Pass.html#withPassManager"><span class="hs-identifier hs-var hs-var">withPassManager</span></a></span></span><span> </span><span id="local-6989586621679687235"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679687235"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO PassManager
 -&gt; (PassManager -&gt; IO ()) -&gt; (PassManager -&gt; IO a) -&gt; IO a
 forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
 </span><span class="hs-identifier hs-var">bracket</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Context -&gt; IO PassManager
 </span><a href="MLIR.Native.Pass.html#createPassManager"><span class="hs-identifier hs-var">createPassManager</span></a></span><span> </span><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679685878"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">PassManager -&gt; IO ()
+</span><a href="#local-6989586621679687235"><span class="hs-identifier hs-var">ctx</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">PassManager -&gt; IO ()
 </span><a href="MLIR.Native.Pass.html#destroyPassManager"><span class="hs-identifier hs-var">destroyPassManager</span></a></span><span>
 </span><span id="line-133"></span><span>
 </span><span id="line-134"></span><span class="hs-comment">-- | Run an action with a pass manager anchored on operations with the given</span><span>
 </span><span id="line-135"></span><span class="hs-comment">-- name, destroying it afterwards.</span><span>
-</span><span id="line-136"></span><span id="local-6989586621679685641"><span class="annot"><a href="MLIR.Native.Pass.html#withPassManagerOnOperation"><span class="hs-identifier hs-type">withPassManagerOnOperation</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679685641"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679685641"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-136"></span><span id="local-6989586621679686998"><span class="annot"><a href="MLIR.Native.Pass.html#withPassManagerOnOperation"><span class="hs-identifier hs-type">withPassManagerOnOperation</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Context"><span class="hs-identifier hs-type">Context</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686998"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679686998"><span class="hs-identifier hs-type">a</span></a></span></span><span>
 </span><span id="line-137"></span><span id="withPassManagerOnOperation"><span class="annot"><span class="annottext">withPassManagerOnOperation :: forall a. Context -&gt; ByteString -&gt; (PassManager -&gt; IO a) -&gt; IO a
-</span><a href="MLIR.Native.Pass.html#withPassManagerOnOperation"><span class="hs-identifier hs-var hs-var">withPassManagerOnOperation</span></a></span></span><span> </span><span id="local-6989586621679685880"><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679685880"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679685881"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685881"><span class="hs-identifier hs-var">anchor</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#withPassManagerOnOperation"><span class="hs-identifier hs-var hs-var">withPassManagerOnOperation</span></a></span></span><span> </span><span id="local-6989586621679687237"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679687237"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679687238"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687238"><span class="hs-identifier hs-var">anchor</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-138"></span><span>  </span><span class="annot"><span class="annottext">IO PassManager
 -&gt; (PassManager -&gt; IO ()) -&gt; (PassManager -&gt; IO a) -&gt; IO a
 forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
 </span><span class="hs-identifier hs-var">bracket</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Context -&gt; ByteString -&gt; IO PassManager
 </span><a href="MLIR.Native.Pass.html#createPassManagerOnOperation"><span class="hs-identifier hs-var">createPassManagerOnOperation</span></a></span><span> </span><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679685880"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685881"><span class="hs-identifier hs-var">anchor</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">PassManager -&gt; IO ()
+</span><a href="#local-6989586621679687237"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687238"><span class="hs-identifier hs-var">anchor</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">PassManager -&gt; IO ()
 </span><a href="MLIR.Native.Pass.html#destroyPassManager"><span class="hs-identifier hs-var">destroyPassManager</span></a></span><span>
 </span><span id="line-139"></span><span>
 </span><span id="line-140"></span><span class="annot"><a href="MLIR.Native.Pass.html#runPasses"><span class="hs-identifier hs-type">runPasses</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Operation"><span class="hs-identifier hs-type">Operation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#LogicalResult"><span class="hs-identifier hs-type">LogicalResult</span></a></span><span>
 </span><span id="line-141"></span><span id="runPasses"><span class="annot"><span class="annottext">runPasses :: PassManager -&gt; Operation -&gt; IO LogicalResult
-</span><a href="MLIR.Native.Pass.html#runPasses"><span class="hs-identifier hs-var hs-var">runPasses</span></a></span></span><span> </span><span id="local-6989586621679685882"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685882"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679685883"><span class="annot"><span class="annottext">Operation
-</span><a href="#local-6989586621679685883"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#runPasses"><span class="hs-identifier hs-var hs-var">runPasses</span></a></span></span><span> </span><span id="local-6989586621679687239"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687239"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679687240"><span class="annot"><span class="annottext">Operation
+</span><a href="#local-6989586621679687240"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-142"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirLogicalResult { mlirPassManagerRunOnOp($(MlirPassManager pm), $(MlirOperation op)) } |]</span></span><span>
 </span><span id="line-143"></span><span>
 </span><span id="line-144"></span><span class="annot"><span class="hs-comment">-- | Add a pass to the top level of the pass manager, transferring ownership.</span></span><span>
 </span><span id="line-145"></span><span class="annot"><a href="MLIR.Native.Pass.html#addOwnedPass"><span class="hs-identifier hs-type">addOwnedPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Pass"><span class="hs-identifier hs-type">Pass</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-146"></span><span id="addOwnedPass"><span class="annot"><span class="annottext">addOwnedPass :: PassManager -&gt; Pass -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addOwnedPass"><span class="hs-identifier hs-var hs-var">addOwnedPass</span></a></span></span><span> </span><span id="local-6989586621679685889"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685889"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679685890"><span class="annot"><span class="annottext">Pass
-</span><a href="#local-6989586621679685890"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addOwnedPass"><span class="hs-identifier hs-var hs-var">addOwnedPass</span></a></span></span><span> </span><span id="local-6989586621679687246"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687246"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679687247"><span class="annot"><span class="annottext">Pass
+</span><a href="#local-6989586621679687247"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-147"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirPassManagerAddOwnedPass($(MlirPassManager pm), $(MlirPass pass)) } |]</span></span><span>
 </span><span id="line-148"></span><span>
 </span><span id="line-149"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
@@ -195,22 +195,22 @@ forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
 </span><span id="line-157"></span><span class="annot"><span class="hs-comment">-- | View the top level of a pass manager as an 'OpPassManager'.</span></span><span>
 </span><span id="line-158"></span><span class="annot"><a href="MLIR.Native.Pass.html#passManagerAsOpPassManager"><span class="hs-identifier hs-type">passManagerAsOpPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span>
 </span><span id="line-159"></span><span id="passManagerAsOpPassManager"><span class="annot"><span class="annottext">passManagerAsOpPassManager :: PassManager -&gt; IO OpPassManager
-</span><a href="MLIR.Native.Pass.html#passManagerAsOpPassManager"><span class="hs-identifier hs-var hs-var">passManagerAsOpPassManager</span></a></span></span><span> </span><span id="local-6989586621679685897"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685897"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#passManagerAsOpPassManager"><span class="hs-identifier hs-var hs-var">passManagerAsOpPassManager</span></a></span></span><span> </span><span id="local-6989586621679687254"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687254"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-160"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirOpPassManager { mlirPassManagerGetAsOpPassManager($(MlirPassManager pm)) } |]</span></span><span>
 </span><span id="line-161"></span><span>
 </span><span id="line-162"></span><span class="hs-comment">-- | Returns the pass manager nested under the top level for operations with</span><span>
 </span><span id="line-163"></span><span class="hs-comment">-- the given name, creating it if necessary.</span><span>
 </span><span id="line-164"></span><span class="annot"><a href="MLIR.Native.Pass.html#getNestedPassManager"><span class="hs-identifier hs-type">getNestedPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span>
 </span><span id="line-165"></span><span id="getNestedPassManager"><span class="annot"><span class="annottext">getNestedPassManager :: PassManager -&gt; ByteString -&gt; IO OpPassManager
-</span><a href="MLIR.Native.Pass.html#getNestedPassManager"><span class="hs-identifier hs-var hs-var">getNestedPassManager</span></a></span></span><span> </span><span id="local-6989586621679685901"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685901"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679685902"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685902"><span class="hs-identifier hs-var">name</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; (StringRef -&gt; IO OpPassManager) -&gt; IO OpPassManager
+</span><a href="MLIR.Native.Pass.html#getNestedPassManager"><span class="hs-identifier hs-var hs-var">getNestedPassManager</span></a></span></span><span> </span><span id="local-6989586621679687258"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687258"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679687259"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687259"><span class="hs-identifier hs-var">name</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; (StringRef -&gt; IO OpPassManager) -&gt; IO OpPassManager
 forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><a href="MLIR.Native.html#withStringRef"><span class="hs-identifier hs-var">withStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685902"><span class="hs-identifier hs-var">name</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679685903"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679685903"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679685904"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679685904"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
+</span><a href="#local-6989586621679687259"><span class="hs-identifier hs-var">name</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679687260"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687260"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679687261"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687261"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
 </span><span id="line-166"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirOpPassManager {
     mlirPassManagerGetNestedUnder($(MlirPassManager pm),
                                   (MlirStringRef){$(char* ptr), $(size_t len)})
@@ -219,14 +219,14 @@ forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><span id="line-171"></span><span class="annot"><span class="hs-comment">-- | Like 'getNestedPassManager', but nests under an 'OpPassManager'.</span></span><span>
 </span><span id="line-172"></span><span class="annot"><a href="MLIR.Native.Pass.html#getNestedOpPassManager"><span class="hs-identifier hs-type">getNestedOpPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span>
 </span><span id="line-173"></span><span id="getNestedOpPassManager"><span class="annot"><span class="annottext">getNestedOpPassManager :: OpPassManager -&gt; ByteString -&gt; IO OpPassManager
-</span><a href="MLIR.Native.Pass.html#getNestedOpPassManager"><span class="hs-identifier hs-var hs-var">getNestedOpPassManager</span></a></span></span><span> </span><span id="local-6989586621679685912"><span class="annot"><span class="annottext">OpPassManager
-</span><a href="#local-6989586621679685912"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679685913"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685913"><span class="hs-identifier hs-var">name</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; (StringRef -&gt; IO OpPassManager) -&gt; IO OpPassManager
+</span><a href="MLIR.Native.Pass.html#getNestedOpPassManager"><span class="hs-identifier hs-var hs-var">getNestedOpPassManager</span></a></span></span><span> </span><span id="local-6989586621679687269"><span class="annot"><span class="annottext">OpPassManager
+</span><a href="#local-6989586621679687269"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679687270"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687270"><span class="hs-identifier hs-var">name</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; (StringRef -&gt; IO OpPassManager) -&gt; IO OpPassManager
 forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><a href="MLIR.Native.html#withStringRef"><span class="hs-identifier hs-var">withStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685913"><span class="hs-identifier hs-var">name</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679685914"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679685914"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679685915"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679685915"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
+</span><a href="#local-6989586621679687270"><span class="hs-identifier hs-var">name</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679687271"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687271"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679687272"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687272"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
 </span><span id="line-174"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirOpPassManager {
     mlirOpPassManagerGetNestedUnder($(MlirOpPassManager opm),
                                     (MlirStringRef){$(char* ptr), $(size_t len)})
@@ -235,9 +235,9 @@ forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><span id="line-179"></span><span class="annot"><span class="hs-comment">-- | Add a pass to an 'OpPassManager', transferring ownership.</span></span><span>
 </span><span id="line-180"></span><span class="annot"><a href="MLIR.Native.Pass.html#addOwnedPassToOpPassManager"><span class="hs-identifier hs-type">addOwnedPassToOpPassManager</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Pass"><span class="hs-identifier hs-type">Pass</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-181"></span><span id="addOwnedPassToOpPassManager"><span class="annot"><span class="annottext">addOwnedPassToOpPassManager :: OpPassManager -&gt; Pass -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addOwnedPassToOpPassManager"><span class="hs-identifier hs-var hs-var">addOwnedPassToOpPassManager</span></a></span></span><span> </span><span id="local-6989586621679685923"><span class="annot"><span class="annottext">OpPassManager
-</span><a href="#local-6989586621679685923"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679685924"><span class="annot"><span class="annottext">Pass
-</span><a href="#local-6989586621679685924"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addOwnedPassToOpPassManager"><span class="hs-identifier hs-var hs-var">addOwnedPassToOpPassManager</span></a></span></span><span> </span><span id="local-6989586621679687280"><span class="annot"><span class="annottext">OpPassManager
+</span><a href="#local-6989586621679687280"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679687281"><span class="annot"><span class="annottext">Pass
+</span><a href="#local-6989586621679687281"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-182"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirOpPassManagerAddOwnedPass($(MlirOpPassManager opm), $(MlirPass pass)) } |]</span></span><span>
 </span><span id="line-183"></span><span>
 </span><span id="line-184"></span><span class="hs-comment">-- | Append the passes of a textual pipeline (e.g. @&quot;canonicalize,cse&quot;@ or</span><span>
@@ -245,24 +245,24 @@ forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><span id="line-186"></span><span class="hs-comment">-- error message produced by the pipeline parser.</span><span>
 </span><span id="line-187"></span><span class="annot"><a href="MLIR.Native.Pass.html#addPipeline"><span class="hs-identifier hs-type">addPipeline</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Either</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
 </span><span id="line-188"></span><span id="addPipeline"><span class="annot"><span class="annottext">addPipeline :: OpPassManager -&gt; ByteString -&gt; IO (Either ByteString ())
-</span><a href="MLIR.Native.Pass.html#addPipeline"><span class="hs-identifier hs-var hs-var">addPipeline</span></a></span></span><span> </span><span id="local-6989586621679685930"><span class="annot"><span class="annottext">OpPassManager
-</span><a href="#local-6989586621679685930"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679685931"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685931"><span class="hs-identifier hs-var">pipeline</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="MLIR.Native.Pass.html#addPipeline"><span class="hs-identifier hs-var hs-var">addPipeline</span></a></span></span><span> </span><span id="local-6989586621679687287"><span class="annot"><span class="annottext">OpPassManager
+</span><a href="#local-6989586621679687287"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679687288"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687288"><span class="hs-identifier hs-var">pipeline</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
 -&gt; (StringRef -&gt; IO (Either ByteString ()))
 -&gt; IO (Either ByteString ())
 forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><a href="MLIR.Native.html#withStringRef"><span class="hs-identifier hs-var">withStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685931"><span class="hs-identifier hs-var">pipeline</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679685932"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679685932"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679685933"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679685933"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
+</span><a href="#local-6989586621679687288"><span class="hs-identifier hs-var">pipeline</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679687289"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687289"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679687290"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687290"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
 </span><span id="line-189"></span><span>  </span><span class="annot"><span class="annottext">(LogicalResult, ByteString) -&gt; Either ByteString ()
 </span><a href="MLIR.Native.Pass.html#toEither"><span class="hs-identifier hs-var">toEither</span></a></span><span> </span><span class="annot"><span class="annottext">((LogicalResult, ByteString) -&gt; Either ByteString ())
 -&gt; IO (LogicalResult, ByteString) -&gt; IO (Either ByteString ())
 forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
 </span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">(Ptr () -&gt; IO LogicalResult) -&gt; IO (LogicalResult, ByteString)
 forall a. (Ptr () -&gt; IO a) -&gt; IO (a, ByteString)
-</span><a href="MLIR.Native.FFI.html#captureString"><span class="hs-identifier hs-var">captureString</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679685937"><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679685937"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| MlirLogicalResult {
+</span><a href="MLIR.Native.FFI.html#captureString"><span class="hs-identifier hs-var">captureString</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679687294"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679687294"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| MlirLogicalResult {
     mlirOpPassManagerAddPipeline($(MlirOpPassManager opm),
                                  (MlirStringRef){$(char* ptr), $(size_t len)},
                                  HaskellMlirStringCallback, $(void* ctx))
@@ -273,24 +273,24 @@ forall a. (Ptr () -&gt; IO a) -&gt; IO (a, ByteString)
 </span><span id="line-197"></span><span class="hs-comment">-- pass manager. On failure, returns the error message.</span><span>
 </span><span id="line-198"></span><span class="annot"><a href="MLIR.Native.Pass.html#parsePipeline"><span class="hs-identifier hs-type">parsePipeline</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">Either</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span>
 </span><span id="line-199"></span><span id="parsePipeline"><span class="annot"><span class="annottext">parsePipeline :: OpPassManager -&gt; ByteString -&gt; IO (Either ByteString ())
-</span><a href="MLIR.Native.Pass.html#parsePipeline"><span class="hs-identifier hs-var hs-var">parsePipeline</span></a></span></span><span> </span><span id="local-6989586621679685947"><span class="annot"><span class="annottext">OpPassManager
-</span><a href="#local-6989586621679685947"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679685948"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685948"><span class="hs-identifier hs-var">pipeline</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="MLIR.Native.Pass.html#parsePipeline"><span class="hs-identifier hs-var hs-var">parsePipeline</span></a></span></span><span> </span><span id="local-6989586621679687304"><span class="annot"><span class="annottext">OpPassManager
+</span><a href="#local-6989586621679687304"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span id="local-6989586621679687305"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687305"><span class="hs-identifier hs-var">pipeline</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
 -&gt; (StringRef -&gt; IO (Either ByteString ()))
 -&gt; IO (Either ByteString ())
 forall a. ByteString -&gt; (StringRef -&gt; IO a) -&gt; IO a
 </span><a href="MLIR.Native.html#withStringRef"><span class="hs-identifier hs-var">withStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685948"><span class="hs-identifier hs-var">pipeline</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679685949"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679685949"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679685950"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679685950"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
+</span><a href="#local-6989586621679687305"><span class="hs-identifier hs-var">pipeline</span></a></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.html#StringRef"><span class="hs-identifier hs-type">StringRef</span></a></span><span> </span><span id="local-6989586621679687306"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687306"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span id="local-6989586621679687307"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687307"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span>
 </span><span id="line-200"></span><span>  </span><span class="annot"><span class="annottext">(LogicalResult, ByteString) -&gt; Either ByteString ()
 </span><a href="MLIR.Native.Pass.html#toEither"><span class="hs-identifier hs-var">toEither</span></a></span><span> </span><span class="annot"><span class="annottext">((LogicalResult, ByteString) -&gt; Either ByteString ())
 -&gt; IO (LogicalResult, ByteString) -&gt; IO (Either ByteString ())
 forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
 </span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">(Ptr () -&gt; IO LogicalResult) -&gt; IO (LogicalResult, ByteString)
 forall a. (Ptr () -&gt; IO a) -&gt; IO (a, ByteString)
-</span><a href="MLIR.Native.FFI.html#captureString"><span class="hs-identifier hs-var">captureString</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679685951"><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679685951"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| MlirLogicalResult {
+</span><a href="MLIR.Native.FFI.html#captureString"><span class="hs-identifier hs-var">captureString</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679687308"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679687308"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| MlirLogicalResult {
     mlirParsePassPipeline($(MlirOpPassManager opm),
                           (MlirStringRef){$(char* ptr), $(size_t len)},
                           HaskellMlirStringCallback, $(void* ctx))
@@ -299,10 +299,10 @@ forall a. (Ptr () -&gt; IO a) -&gt; IO (a, ByteString)
 </span><span id="line-206"></span><span class="annot"><span class="hs-comment">-- | Render the pipeline held by the pass manager in textual form.</span></span><span>
 </span><span id="line-207"></span><span class="annot"><a href="MLIR.Native.Pass.html#showPipeline"><span class="hs-identifier hs-type">showPipeline</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#OpPassManager"><span class="hs-identifier hs-type">OpPassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span>
 </span><span id="line-208"></span><span id="showPipeline"><span class="annot"><span class="annottext">showPipeline :: OpPassManager -&gt; IO ByteString
-</span><a href="MLIR.Native.Pass.html#showPipeline"><span class="hs-identifier hs-var hs-var">showPipeline</span></a></span></span><span> </span><span id="local-6989586621679685961"><span class="annot"><span class="annottext">OpPassManager
-</span><a href="#local-6989586621679685961"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Ptr () -&gt; IO ()) -&gt; IO ByteString
-</span><a href="MLIR.Native.FFI.html#showSomething"><span class="hs-identifier hs-var">showSomething</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679685963"><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679685963"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| void {
+</span><a href="MLIR.Native.Pass.html#showPipeline"><span class="hs-identifier hs-var hs-var">showPipeline</span></a></span></span><span> </span><span id="local-6989586621679687318"><span class="annot"><span class="annottext">OpPassManager
+</span><a href="#local-6989586621679687318"><span class="hs-identifier hs-var">opm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Ptr () -&gt; IO ()) -&gt; IO ByteString
+</span><a href="MLIR.Native.FFI.html#showSomething"><span class="hs-identifier hs-var">showSomething</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679687320"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679687320"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| void {
     mlirPrintPassPipeline($(MlirOpPassManager opm), HaskellMlirStringCallback, $(void* ctx))
   } |]</span></span><span>
 </span><span id="line-211"></span><span>
@@ -314,11 +314,11 @@ forall a. (Ptr () -&gt; IO a) -&gt; IO (a, ByteString)
 forall a b. b -&gt; Either a b
 </span><span class="hs-identifier hs-var">Right</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-214"></span><span class="annot"><a href="MLIR.Native.Pass.html#toEither"><span class="hs-identifier hs-var">toEither</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">LogicalResult
-</span><a href="MLIR.Native.FFI.html#Failure"><span class="hs-identifier hs-var">Failure</span></a></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679685971"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685971"><span class="hs-identifier hs-var">err</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; Either ByteString ()
+</span><a href="MLIR.Native.FFI.html#Failure"><span class="hs-identifier hs-var">Failure</span></a></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687328"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687328"><span class="hs-identifier hs-var">err</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; Either ByteString ()
 forall a b. a -&gt; Either a b
 </span><span class="hs-identifier hs-var">Left</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679685971"><span class="hs-identifier hs-var">err</span></a></span><span>
+</span><a href="#local-6989586621679687328"><span class="hs-identifier hs-var">err</span></a></span><span>
 </span><span id="line-215"></span><span>
 </span><span id="line-216"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
 </span><span id="line-217"></span><span class="hs-comment">-- Instrumentation</span><span>
@@ -326,25 +326,25 @@ forall a b. a -&gt; Either a b
 </span><span id="line-219"></span><span class="annot"><span class="hs-comment">-- | Enable or disable verification of the IR after each pass (on by default).</span></span><span>
 </span><span id="line-220"></span><span class="annot"><a href="MLIR.Native.Pass.html#enableVerifier"><span class="hs-identifier hs-type">enableVerifier</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Bool</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-221"></span><span id="enableVerifier"><span class="annot"><span class="annottext">enableVerifier :: PassManager -&gt; Bool -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#enableVerifier"><span class="hs-identifier hs-var hs-var">enableVerifier</span></a></span></span><span> </span><span id="local-6989586621679685972"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685972"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679685973"><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679685973"><span class="hs-identifier hs-var">enable</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-222"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679685974"><span class="annot"><span class="annottext">nativeEnable :: CBool
-</span><a href="#local-6989586621679685974"><span class="hs-identifier hs-var hs-var">nativeEnable</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+</span><a href="MLIR.Native.Pass.html#enableVerifier"><span class="hs-identifier hs-var hs-var">enableVerifier</span></a></span></span><span> </span><span id="local-6989586621679687329"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687329"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679687330"><span class="annot"><span class="annottext">Bool
+</span><a href="#local-6989586621679687330"><span class="hs-identifier hs-var">enable</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-222"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687331"><span class="annot"><span class="annottext">nativeEnable :: CBool
+</span><a href="#local-6989586621679687331"><span class="hs-identifier hs-var hs-var">nativeEnable</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
 forall a. Num a =&gt; Bool -&gt; a
 </span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679685973"><span class="hs-identifier hs-var">enable</span></a></span><span>
+</span><a href="#local-6989586621679687330"><span class="hs-identifier hs-var">enable</span></a></span><span>
 </span><span id="line-223"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirPassManagerEnableVerifier($(MlirPassManager pm), $(bool nativeEnable)) } |]</span></span><span>
 </span><span id="line-224"></span><span>
 </span><span id="line-225"></span><span class="annot"><span class="hs-comment">-- | Report pass timing to standard error when the pass manager is destroyed.</span></span><span>
 </span><span id="line-226"></span><span class="annot"><a href="MLIR.Native.Pass.html#enableTiming"><span class="hs-identifier hs-type">enableTiming</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-227"></span><span id="enableTiming"><span class="annot"><span class="annottext">enableTiming :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#enableTiming"><span class="hs-identifier hs-var hs-var">enableTiming</span></a></span></span><span> </span><span id="local-6989586621679685980"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679685980"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="">[C.exp| void { mlirPassManagerEnableTiming($(MlirPassManager pm)) } |]</span></span><span>
+</span><a href="MLIR.Native.Pass.html#enableTiming"><span class="hs-identifier hs-var hs-var">enableTiming</span></a></span></span><span> </span><span id="local-6989586621679687337"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687337"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="">[C.exp| void { mlirPassManagerEnableTiming($(MlirPassManager pm)) } |]</span></span><span>
 </span><span id="line-228"></span><span>
 </span><span id="line-229"></span><span class="annot"><span class="hs-comment">-- | How pass statistics are displayed.</span></span><span>
 </span><span id="line-230"></span><span class="hs-keyword">data</span><span> </span><span id="PassDisplayMode"><span class="annot"><a href="MLIR.Native.Pass.html#PassDisplayMode"><span class="hs-identifier hs-var">PassDisplayMode</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="DisplayList"><span class="annot"><a href="MLIR.Native.Pass.html#DisplayList"><span class="hs-identifier hs-var">DisplayList</span></a></span></span><span> </span><span class="hs-glyph">|</span><span> </span><span id="DisplayPipeline"><span class="annot"><a href="MLIR.Native.Pass.html#DisplayPipeline"><span class="hs-identifier hs-var">DisplayPipeline</span></a></span></span><span>
-</span><span id="line-231"></span><span>                       </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679685987"><span id="local-6989586621679685989"><span class="annot"><span class="annottext">PassDisplayMode -&gt; PassDisplayMode -&gt; Bool
+</span><span id="line-231"></span><span>                       </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679687344"><span id="local-6989586621679687346"><span class="annot"><span class="annottext">PassDisplayMode -&gt; PassDisplayMode -&gt; Bool
 (PassDisplayMode -&gt; PassDisplayMode -&gt; Bool)
 -&gt; (PassDisplayMode -&gt; PassDisplayMode -&gt; Bool)
 -&gt; Eq PassDisplayMode
@@ -353,7 +353,7 @@ $c== :: PassDisplayMode -&gt; PassDisplayMode -&gt; Bool
 == :: PassDisplayMode -&gt; PassDisplayMode -&gt; Bool
 $c/= :: PassDisplayMode -&gt; PassDisplayMode -&gt; Bool
 /= :: PassDisplayMode -&gt; PassDisplayMode -&gt; Bool
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679685994"><span id="local-6989586621679685996"><span id="local-6989586621679686000"><span class="annot"><span class="annottext">Int -&gt; PassDisplayMode -&gt; ShowS
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687351"><span id="local-6989586621679687353"><span id="local-6989586621679687357"><span class="annot"><span class="annottext">Int -&gt; PassDisplayMode -&gt; ShowS
 [PassDisplayMode] -&gt; ShowS
 PassDisplayMode -&gt; String
 (Int -&gt; PassDisplayMode -&gt; ShowS)
@@ -374,12 +374,12 @@ showList :: [PassDisplayMode] -&gt; ShowS
 </span><span id="line-234"></span><span class="hs-comment">-- destroyed.</span><span>
 </span><span id="line-235"></span><span class="annot"><a href="MLIR.Native.Pass.html#enableStatistics"><span class="hs-identifier hs-type">enableStatistics</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#PassDisplayMode"><span class="hs-identifier hs-type">PassDisplayMode</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-236"></span><span id="enableStatistics"><span class="annot"><span class="annottext">enableStatistics :: PassManager -&gt; PassDisplayMode -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#enableStatistics"><span class="hs-identifier hs-var hs-var">enableStatistics</span></a></span></span><span> </span><span id="local-6989586621679686003"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686003"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679686004"><span class="annot"><span class="annottext">PassDisplayMode
-</span><a href="#local-6989586621679686004"><span class="hs-identifier hs-var">mode</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-237"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686005"><span class="annot"><span class="annottext">nativeMode :: CInt
-</span><a href="#local-6989586621679686005"><span class="hs-identifier hs-var hs-var">nativeMode</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">PassDisplayMode
-</span><a href="#local-6989586621679686004"><span class="hs-identifier hs-var">mode</span></a></span><span> </span><span class="hs-keyword">of</span><span> </span><span class="annot"><span class="annottext">PassDisplayMode
+</span><a href="MLIR.Native.Pass.html#enableStatistics"><span class="hs-identifier hs-var hs-var">enableStatistics</span></a></span></span><span> </span><span id="local-6989586621679687360"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687360"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span id="local-6989586621679687361"><span class="annot"><span class="annottext">PassDisplayMode
+</span><a href="#local-6989586621679687361"><span class="hs-identifier hs-var">mode</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-237"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687362"><span class="annot"><span class="annottext">nativeMode :: CInt
+</span><a href="#local-6989586621679687362"><span class="hs-identifier hs-var hs-var">nativeMode</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">PassDisplayMode
+</span><a href="#local-6989586621679687361"><span class="hs-identifier hs-var">mode</span></a></span><span> </span><span class="hs-keyword">of</span><span> </span><span class="annot"><span class="annottext">PassDisplayMode
 </span><a href="MLIR.Native.Pass.html#DisplayList"><span class="hs-identifier hs-var">DisplayList</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">CInt
 </span><span class="hs-number">0</span></span><span class="hs-special">;</span><span> </span><span class="annot"><span class="annottext">PassDisplayMode
 </span><a href="MLIR.Native.Pass.html#DisplayPipeline"><span class="hs-identifier hs-var">DisplayPipeline</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">CInt
@@ -401,7 +401,7 @@ showList :: [PassDisplayMode] -&gt; ShowS
 </span><a href="MLIR.Native.Pass.html#printAfterOnlyOnChange"><span class="hs-identifier hs-var hs-var">printAfterOnlyOnChange</span></a></span></span><span>  </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Bool</span></span><span>
 </span><span id="line-249"></span><span>  </span><span class="hs-special">,</span><span> </span><span id="printAfterOnlyOnFailure"><span class="annot"><span class="annottext">IRPrintingConfig -&gt; Bool
 </span><a href="MLIR.Native.Pass.html#printAfterOnlyOnFailure"><span class="hs-identifier hs-var hs-var">printAfterOnlyOnFailure</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Bool</span></span><span>
-</span><span id="line-250"></span><span>  </span><span class="hs-special">}</span><span> </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679686018"><span id="local-6989586621679686026"><span class="annot"><span class="annottext">IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool
+</span><span id="line-250"></span><span>  </span><span class="hs-special">}</span><span> </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679687375"><span id="local-6989586621679687383"><span class="annot"><span class="annottext">IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool
 (IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool)
 -&gt; (IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool)
 -&gt; Eq IRPrintingConfig
@@ -410,7 +410,7 @@ $c== :: IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool
 == :: IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool
 $c/= :: IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool
 /= :: IRPrintingConfig -&gt; IRPrintingConfig -&gt; Bool
-</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686030"><span id="local-6989586621679686040"><span id="local-6989586621679686044"><span class="annot"><span class="annottext">Int -&gt; IRPrintingConfig -&gt; ShowS
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687387"><span id="local-6989586621679687397"><span id="local-6989586621679687401"><span class="annot"><span class="annottext">Int -&gt; IRPrintingConfig -&gt; ShowS
 [IRPrintingConfig] -&gt; ShowS
 IRPrintingConfig -&gt; String
 (Int -&gt; IRPrintingConfig -&gt; ShowS)
@@ -451,8 +451,8 @@ showList :: [IRPrintingConfig] -&gt; ShowS
 </span><span id="line-262"></span><span class="annot"><span class="hs-comment">-- | Print the IR to standard error around passes.</span></span><span>
 </span><span id="line-263"></span><span class="annot"><a href="MLIR.Native.Pass.html#enableIRPrinting"><span class="hs-identifier hs-type">enableIRPrinting</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#IRPrintingConfig"><span class="hs-identifier hs-type">IRPrintingConfig</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-264"></span><span id="enableIRPrinting"><span class="annot"><span class="annottext">enableIRPrinting :: PassManager -&gt; IRPrintingConfig -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#enableIRPrinting"><span class="hs-identifier hs-var hs-var">enableIRPrinting</span></a></span></span><span> </span><span id="local-6989586621679686046"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686046"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#IRPrintingConfig"><span class="hs-identifier hs-type">IRPrintingConfig</span></a></span><span class="hs-special">{</span><span id="local-6989586621679686047"><span id="local-6989586621679686048"><span id="local-6989586621679686049"><span id="local-6989586621679686050"><span id="local-6989586621679686051"><span class="annot"><span class="annottext">Bool
+</span><a href="MLIR.Native.Pass.html#enableIRPrinting"><span class="hs-identifier hs-var hs-var">enableIRPrinting</span></a></span></span><span> </span><span id="local-6989586621679687403"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687403"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#IRPrintingConfig"><span class="hs-identifier hs-type">IRPrintingConfig</span></a></span><span class="hs-special">{</span><span id="local-6989586621679687404"><span id="local-6989586621679687405"><span id="local-6989586621679687406"><span id="local-6989586621679687407"><span id="local-6989586621679687408"><span class="annot"><span class="annottext">Bool
 printBeforeAll :: IRPrintingConfig -&gt; Bool
 printAfterAll :: IRPrintingConfig -&gt; Bool
 printModuleScope :: IRPrintingConfig -&gt; Bool
@@ -464,31 +464,31 @@ printModuleScope :: Bool
 printAfterOnlyOnChange :: Bool
 printAfterOnlyOnFailure :: Bool
 </span><a href="MLIR.Native.Pass.html#printBeforeAll"><span class="hs-glyph hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">..</span></a></span></span></span></span></span></span><span class="hs-special">}</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-265"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686052"><span class="annot"><span class="annottext">before :: CBool
-</span><a href="#local-6989586621679686052"><span class="hs-identifier hs-var hs-var">before</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+</span><span id="line-265"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687409"><span class="annot"><span class="annottext">before :: CBool
+</span><a href="#local-6989586621679687409"><span class="hs-identifier hs-var hs-var">before</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
 forall a. Num a =&gt; Bool -&gt; a
 </span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679686047"><span class="hs-identifier hs-var">printBeforeAll</span></a></span><span>
-</span><span id="line-266"></span><span>      </span><span id="local-6989586621679686053"><span class="annot"><span class="annottext">after :: CBool
-</span><a href="#local-6989586621679686053"><span class="hs-identifier hs-var hs-var">after</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+</span><a href="#local-6989586621679687404"><span class="hs-identifier hs-var">printBeforeAll</span></a></span><span>
+</span><span id="line-266"></span><span>      </span><span id="local-6989586621679687410"><span class="annot"><span class="annottext">after :: CBool
+</span><a href="#local-6989586621679687410"><span class="hs-identifier hs-var hs-var">after</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
 forall a. Num a =&gt; Bool -&gt; a
 </span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679686048"><span class="hs-identifier hs-var">printAfterAll</span></a></span><span>
-</span><span id="line-267"></span><span>      </span><span id="local-6989586621679686054"><span class="annot"><span class="annottext">moduleScope :: CBool
-</span><a href="#local-6989586621679686054"><span class="hs-identifier hs-var hs-var">moduleScope</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+</span><a href="#local-6989586621679687405"><span class="hs-identifier hs-var">printAfterAll</span></a></span><span>
+</span><span id="line-267"></span><span>      </span><span id="local-6989586621679687411"><span class="annot"><span class="annottext">moduleScope :: CBool
+</span><a href="#local-6989586621679687411"><span class="hs-identifier hs-var hs-var">moduleScope</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
 forall a. Num a =&gt; Bool -&gt; a
 </span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679686049"><span class="hs-identifier hs-var">printModuleScope</span></a></span><span>
-</span><span id="line-268"></span><span>      </span><span id="local-6989586621679686055"><span class="annot"><span class="annottext">onChange :: CBool
-</span><a href="#local-6989586621679686055"><span class="hs-identifier hs-var hs-var">onChange</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+</span><a href="#local-6989586621679687406"><span class="hs-identifier hs-var">printModuleScope</span></a></span><span>
+</span><span id="line-268"></span><span>      </span><span id="local-6989586621679687412"><span class="annot"><span class="annottext">onChange :: CBool
+</span><a href="#local-6989586621679687412"><span class="hs-identifier hs-var hs-var">onChange</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
 forall a. Num a =&gt; Bool -&gt; a
 </span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679686050"><span class="hs-identifier hs-var">printAfterOnlyOnChange</span></a></span><span>
-</span><span id="line-269"></span><span>      </span><span id="local-6989586621679686056"><span class="annot"><span class="annottext">onFailure :: CBool
-</span><a href="#local-6989586621679686056"><span class="hs-identifier hs-var hs-var">onFailure</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
+</span><a href="#local-6989586621679687407"><span class="hs-identifier hs-var">printAfterOnlyOnChange</span></a></span><span>
+</span><span id="line-269"></span><span>      </span><span id="local-6989586621679687413"><span class="annot"><span class="annottext">onFailure :: CBool
+</span><a href="#local-6989586621679687413"><span class="hs-identifier hs-var hs-var">onFailure</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Bool -&gt; CBool
 forall a. Num a =&gt; Bool -&gt; a
 </span><span class="hs-identifier hs-var">fromBool</span></span><span> </span><span class="annot"><span class="annottext">Bool
-</span><a href="#local-6989586621679686051"><span class="hs-identifier hs-var">printAfterOnlyOnFailure</span></a></span><span>
+</span><a href="#local-6989586621679687408"><span class="hs-identifier hs-var">printAfterOnlyOnFailure</span></a></span><span>
 </span><span id="line-270"></span><span>  </span><span class="annot"><span class="">[C.block| void {
     MlirOpPrintingFlags flags = mlirOpPrintingFlagsCreate();
     mlirPassManagerEnableIRPrinting($(MlirPassManager pm),
@@ -531,8 +531,8 @@ forall a. Num a =&gt; Bool -&gt; a
 </span><span id="line-303"></span><span class="annot"><a href="MLIR.Native.Pass.html#externalPass"><span class="hs-identifier hs-type">externalPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#Operation"><span class="hs-identifier hs-type">Operation</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#ExternalPass"><span class="hs-identifier hs-type">ExternalPass</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#ExternalPassSpec"><span class="hs-identifier hs-type">ExternalPassSpec</span></a></span><span>
 </span><span id="line-304"></span><span id="externalPass"><span class="annot"><span class="annottext">externalPass :: ByteString
 -&gt; (Operation -&gt; ExternalPass -&gt; IO ()) -&gt; ExternalPassSpec
-</span><a href="MLIR.Native.Pass.html#externalPass"><span class="hs-identifier hs-var hs-var">externalPass</span></a></span></span><span> </span><span id="local-6989586621679686077"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686077"><span class="hs-identifier hs-var">argument</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="MLIR.Native.Pass.html#externalPass"><span class="hs-identifier hs-var hs-var">externalPass</span></a></span></span><span> </span><span id="local-6989586621679687434"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687434"><span class="hs-identifier hs-var">argument</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
 -&gt; ByteString
 -&gt; ByteString
 -&gt; Maybe ByteString
@@ -540,8 +540,8 @@ forall a. Num a =&gt; Bool -&gt; a
 -&gt; (Operation -&gt; ExternalPass -&gt; IO ())
 -&gt; ExternalPassSpec
 </span><a href="MLIR.Native.Pass.html#ExternalPassSpec"><span class="hs-identifier hs-var">ExternalPassSpec</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686077"><span class="hs-identifier hs-var">argument</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686077"><span class="hs-identifier hs-var">argument</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687434"><span class="hs-identifier hs-var">argument</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687434"><span class="hs-identifier hs-var">argument</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
 </span><span class="hs-string">&quot;&quot;</span></span><span> </span><span class="annot"><span class="annottext">Maybe ByteString
 forall a. Maybe a
 </span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
@@ -549,8 +549,8 @@ forall a. Maybe a
 </span><span id="line-306"></span><span class="annot"><span class="hs-comment">-- | Mark the currently running external pass as failed.</span></span><span>
 </span><span id="line-307"></span><span class="annot"><a href="MLIR.Native.Pass.html#signalPassFailure"><span class="hs-identifier hs-type">signalPassFailure</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#ExternalPass"><span class="hs-identifier hs-type">ExternalPass</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-308"></span><span id="signalPassFailure"><span class="annot"><span class="annottext">signalPassFailure :: ExternalPass -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#signalPassFailure"><span class="hs-identifier hs-var hs-var">signalPassFailure</span></a></span></span><span> </span><span id="local-6989586621679686078"><span class="annot"><span class="annottext">ExternalPass
-</span><a href="#local-6989586621679686078"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#signalPassFailure"><span class="hs-identifier hs-var hs-var">signalPassFailure</span></a></span></span><span> </span><span id="local-6989586621679687435"><span class="annot"><span class="annottext">ExternalPass
+</span><a href="#local-6989586621679687435"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-309"></span><span>  </span><span class="annot"><span class="">[C.exp| void { mlirExternalPassSignalFailure($(MlirExternalPass pass)) } |]</span></span><span>
 </span><span id="line-310"></span><span>
 </span><span id="line-311"></span><span class="hs-comment">-- | Create a pass with a freshly allocated 'TypeID'. Ownership must be</span><span>
@@ -565,25 +565,25 @@ forall a. Maybe a
 </span><span id="line-320"></span><span class="hs-comment">-- the operation's location and the pass fails.</span><span>
 </span><span id="line-321"></span><span class="annot"><a href="MLIR.Native.Pass.html#createExternalPass"><span class="hs-identifier hs-type">createExternalPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#ExternalPassSpec"><span class="hs-identifier hs-type">ExternalPassSpec</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Pass"><span class="hs-identifier hs-type">Pass</span></a></span><span>
 </span><span id="line-322"></span><span id="createExternalPass"><span class="annot"><span class="annottext">createExternalPass :: ExternalPassSpec -&gt; IO Pass
-</span><a href="MLIR.Native.Pass.html#createExternalPass"><span class="hs-identifier hs-var hs-var">createExternalPass</span></a></span></span><span> </span><span id="local-6989586621679686082"><span class="annot"><span class="annottext">ExternalPassSpec
-</span><a href="#local-6989586621679686082"><span class="hs-identifier hs-var">spec</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-323"></span><span>  </span><span id="local-6989586621679686083"><span class="annot"><span class="annottext">TypeID
-</span><a href="#local-6989586621679686083"><span class="hs-identifier hs-var">typeId</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">MVar TypeIDAllocator -&gt; (TypeIDAllocator -&gt; IO TypeID) -&gt; IO TypeID
+</span><a href="MLIR.Native.Pass.html#createExternalPass"><span class="hs-identifier hs-var hs-var">createExternalPass</span></a></span></span><span> </span><span id="local-6989586621679687439"><span class="annot"><span class="annottext">ExternalPassSpec
+</span><a href="#local-6989586621679687439"><span class="hs-identifier hs-var">spec</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-323"></span><span>  </span><span id="local-6989586621679687440"><span class="annot"><span class="annottext">TypeID
+</span><a href="#local-6989586621679687440"><span class="hs-identifier hs-var">typeId</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">MVar TypeIDAllocator -&gt; (TypeIDAllocator -&gt; IO TypeID) -&gt; IO TypeID
 forall a b. MVar a -&gt; (a -&gt; IO b) -&gt; IO b
 </span><span class="hs-identifier hs-var">withMVar</span></span><span> </span><span class="annot"><span class="annottext">MVar TypeIDAllocator
 </span><a href="MLIR.Native.Pass.html#globalTypeIDAllocator"><span class="hs-identifier hs-var">globalTypeIDAllocator</span></a></span><span> </span><span class="annot"><span class="annottext">TypeIDAllocator -&gt; IO TypeID
 </span><a href="MLIR.Native.Pass.html#allocateTypeID"><span class="hs-identifier hs-var">allocateTypeID</span></a></span><span>
 </span><span id="line-324"></span><span>  </span><span class="annot"><span class="annottext">TypeID -&gt; ExternalPassSpec -&gt; IO Pass
 </span><a href="MLIR.Native.Pass.html#createExternalPassWithTypeID"><span class="hs-identifier hs-var">createExternalPassWithTypeID</span></a></span><span> </span><span class="annot"><span class="annottext">TypeID
-</span><a href="#local-6989586621679686083"><span class="hs-identifier hs-var">typeId</span></a></span><span> </span><span class="annot"><span class="annottext">ExternalPassSpec
-</span><a href="#local-6989586621679686082"><span class="hs-identifier hs-var">spec</span></a></span><span>
+</span><a href="#local-6989586621679687440"><span class="hs-identifier hs-var">typeId</span></a></span><span> </span><span class="annot"><span class="annottext">ExternalPassSpec
+</span><a href="#local-6989586621679687439"><span class="hs-identifier hs-var">spec</span></a></span><span>
 </span><span id="line-325"></span><span>
 </span><span id="line-326"></span><span class="hs-comment">-- | Like 'createExternalPass', but with an explicit pass 'TypeID'. Instances</span><span>
 </span><span id="line-327"></span><span class="hs-comment">-- sharing a 'TypeID' are considered the same pass by MLIR.</span><span>
 </span><span id="line-328"></span><span class="annot"><a href="MLIR.Native.Pass.html#createExternalPassWithTypeID"><span class="hs-identifier hs-type">createExternalPassWithTypeID</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#TypeID"><span class="hs-identifier hs-type">TypeID</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#ExternalPassSpec"><span class="hs-identifier hs-type">ExternalPassSpec</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Pass"><span class="hs-identifier hs-type">Pass</span></a></span><span>
 </span><span id="line-329"></span><span id="createExternalPassWithTypeID"><span class="annot"><span class="annottext">createExternalPassWithTypeID :: TypeID -&gt; ExternalPassSpec -&gt; IO Pass
-</span><a href="MLIR.Native.Pass.html#createExternalPassWithTypeID"><span class="hs-identifier hs-var hs-var">createExternalPassWithTypeID</span></a></span></span><span> </span><span id="local-6989586621679686086"><span class="annot"><span class="annottext">TypeID
-</span><a href="#local-6989586621679686086"><span class="hs-identifier hs-var">typeId</span></a></span></span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#ExternalPassSpec"><span class="hs-identifier hs-type">ExternalPassSpec</span></a></span><span class="hs-special">{</span><span id="local-6989586621679686087"><span id="local-6989586621679686088"><span id="local-6989586621679686089"><span id="local-6989586621679686090"><span id="local-6989586621679686091"><span id="local-6989586621679686092"><span class="annot"><span class="annottext">[DialectHandle]
+</span><a href="MLIR.Native.Pass.html#createExternalPassWithTypeID"><span class="hs-identifier hs-var hs-var">createExternalPassWithTypeID</span></a></span></span><span> </span><span id="local-6989586621679687443"><span class="annot"><span class="annottext">TypeID
+</span><a href="#local-6989586621679687443"><span class="hs-identifier hs-var">typeId</span></a></span></span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#ExternalPassSpec"><span class="hs-identifier hs-type">ExternalPassSpec</span></a></span><span class="hs-special">{</span><span id="local-6989586621679687444"><span id="local-6989586621679687445"><span id="local-6989586621679687446"><span id="local-6989586621679687447"><span id="local-6989586621679687448"><span id="local-6989586621679687449"><span class="annot"><span class="annottext">[DialectHandle]
 Maybe ByteString
 ByteString
 Operation -&gt; ExternalPass -&gt; IO ()
@@ -601,8 +601,8 @@ passDependentDialects :: [DialectHandle]
 passRun :: Operation -&gt; ExternalPass -&gt; IO ()
 </span><a href="MLIR.Native.Pass.html#passName"><span class="hs-glyph hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">..</span></a></span></span></span></span></span></span></span><span class="hs-special">}</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
 </span><span id="line-330"></span><span>  </span><span class="hs-comment">-- MLIR keeps a reference to (rather than a copy of) the op name.</span><span>
-</span><span id="line-331"></span><span>  </span><span id="local-6989586621679686093"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686093"><span class="hs-identifier hs-var">opName</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IO (Ptr CChar, CSize)
+</span><span id="line-331"></span><span>  </span><span id="local-6989586621679687450"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687450"><span class="hs-identifier hs-var">opName</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IO (Ptr CChar, CSize)
 -&gt; (ByteString -&gt; IO (Ptr CChar, CSize))
 -&gt; Maybe ByteString
 -&gt; IO (Ptr CChar, CSize)
@@ -615,48 +615,48 @@ forall a. Ptr a
 </span><span class="hs-identifier hs-var">nullPtr</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">CSize
 </span><span class="hs-number">0</span></span><span class="hs-special">)</span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; IO (Ptr CChar, CSize)
 </span><a href="MLIR.Native.Pass.html#internString"><span class="hs-identifier hs-var">internString</span></a></span><span> </span><span class="annot"><span class="annottext">Maybe ByteString
-</span><a href="#local-6989586621679686090"><span class="hs-identifier hs-var">passOpName</span></a></span><span>
-</span><span id="line-332"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679686097"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686097"><span class="hs-identifier hs-var">opNamePtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686098"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679686098"><span class="hs-identifier hs-var">opNameLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686093"><span class="hs-identifier hs-var">opName</span></a></span><span>
-</span><span id="line-333"></span><span>      </span><span class="annot"><a href="#local-6989586621679686099"><span class="hs-identifier hs-type">callback</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback2"><span class="hs-identifier hs-type">Callback2</span></a></span><span>
-</span><span id="line-334"></span><span>      </span><span id="local-6989586621679686099"><span class="annot"><span class="annottext">callback :: Callback2
-</span><a href="#local-6989586621679686099"><span class="hs-identifier hs-var hs-var">callback</span></a></span></span><span> </span><span id="local-6989586621679686100"><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679686100"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span id="local-6989586621679686101"><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679686101"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-335"></span><span>        </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686102"><span class="annot"><span class="annottext">operation :: Operation
-</span><a href="#local-6989586621679686102"><span class="hs-identifier hs-var hs-var">operation</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Ptr MlirOperationObject -&gt; Operation
+</span><a href="#local-6989586621679687447"><span class="hs-identifier hs-var">passOpName</span></a></span><span>
+</span><span id="line-332"></span><span>  </span><span class="hs-keyword">let</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679687454"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687454"><span class="hs-identifier hs-var">opNamePtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687455"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687455"><span class="hs-identifier hs-var">opNameLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687450"><span class="hs-identifier hs-var">opName</span></a></span><span>
+</span><span id="line-333"></span><span>      </span><span class="annot"><a href="#local-6989586621679687456"><span class="hs-identifier hs-type">callback</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.Callback.html#Callback2"><span class="hs-identifier hs-type">Callback2</span></a></span><span>
+</span><span id="line-334"></span><span>      </span><span id="local-6989586621679687456"><span class="annot"><span class="annottext">callback :: Callback2
+</span><a href="#local-6989586621679687456"><span class="hs-identifier hs-var hs-var">callback</span></a></span></span><span> </span><span id="local-6989586621679687457"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679687457"><span class="hs-identifier hs-var">op</span></a></span></span><span> </span><span id="local-6989586621679687458"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679687458"><span class="hs-identifier hs-var">pass</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-335"></span><span>        </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687459"><span class="annot"><span class="annottext">operation :: Operation
+</span><a href="#local-6989586621679687459"><span class="hs-identifier hs-var hs-var">operation</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Ptr MlirOperationObject -&gt; Operation
 </span><a href="MLIR.Native.FFI.html#OperationPtr"><span class="hs-identifier hs-var">OperationPtr</span></a></span><span> </span><span class="annot"><span class="annottext">(Ptr MlirOperationObject -&gt; Operation)
 -&gt; Ptr MlirOperationObject -&gt; Operation
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">Ptr () -&gt; Ptr MlirOperationObject
 forall a b. Ptr a -&gt; Ptr b
 </span><span class="hs-identifier hs-var">castPtr</span></span><span> </span><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679686100"><span class="hs-identifier hs-var">op</span></a></span><span>
-</span><span id="line-336"></span><span>            </span><span id="local-6989586621679686105"><span class="annot"><span class="annottext">externalPassHandle :: ExternalPass
-</span><a href="#local-6989586621679686105"><span class="hs-identifier hs-var hs-var">externalPassHandle</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Ptr MlirExternalPassObject -&gt; ExternalPass
+</span><a href="#local-6989586621679687457"><span class="hs-identifier hs-var">op</span></a></span><span>
+</span><span id="line-336"></span><span>            </span><span id="local-6989586621679687462"><span class="annot"><span class="annottext">externalPassHandle :: ExternalPass
+</span><a href="#local-6989586621679687462"><span class="hs-identifier hs-var hs-var">externalPassHandle</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Ptr MlirExternalPassObject -&gt; ExternalPass
 </span><a href="MLIR.Native.FFI.html#ExternalPassPtr"><span class="hs-identifier hs-var">ExternalPassPtr</span></a></span><span> </span><span class="annot"><span class="annottext">(Ptr MlirExternalPassObject -&gt; ExternalPass)
 -&gt; Ptr MlirExternalPassObject -&gt; ExternalPass
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">Ptr () -&gt; Ptr MlirExternalPassObject
 forall a b. Ptr a -&gt; Ptr b
 </span><span class="hs-identifier hs-var">castPtr</span></span><span> </span><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679686101"><span class="hs-identifier hs-var">pass</span></a></span><span>
+</span><a href="#local-6989586621679687458"><span class="hs-identifier hs-var">pass</span></a></span><span>
 </span><span id="line-337"></span><span>        </span><span class="annot"><span class="annottext">Operation -&gt; ExternalPass -&gt; IO ()
-</span><a href="#local-6989586621679686092"><span class="hs-identifier hs-var">passRun</span></a></span><span> </span><span class="annot"><span class="annottext">Operation
-</span><a href="#local-6989586621679686102"><span class="hs-identifier hs-var">operation</span></a></span><span> </span><span class="annot"><span class="annottext">ExternalPass
-</span><a href="#local-6989586621679686105"><span class="hs-identifier hs-var">externalPassHandle</span></a></span><span> </span><span class="annot"><span class="annottext">IO () -&gt; (SomeException -&gt; IO ()) -&gt; IO ()
+</span><a href="#local-6989586621679687449"><span class="hs-identifier hs-var">passRun</span></a></span><span> </span><span class="annot"><span class="annottext">Operation
+</span><a href="#local-6989586621679687459"><span class="hs-identifier hs-var">operation</span></a></span><span> </span><span class="annot"><span class="annottext">ExternalPass
+</span><a href="#local-6989586621679687462"><span class="hs-identifier hs-var">externalPassHandle</span></a></span><span> </span><span class="annot"><span class="annottext">IO () -&gt; (SomeException -&gt; IO ()) -&gt; IO ()
 forall e a. Exception e =&gt; IO a -&gt; (e -&gt; IO a) -&gt; IO a
-</span><span class="hs-operator hs-var">`catch`</span></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span id="local-6989586621679686108"><span class="annot"><span class="annottext">SomeException
-</span><a href="#local-6989586621679686108"><span class="hs-identifier hs-var">e</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">SomeException</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-338"></span><span>          </span><span id="local-6989586621679686109"><span class="annot"><span class="annottext">Location
-</span><a href="#local-6989586621679686109"><span class="hs-identifier hs-var">loc</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Operation -&gt; IO Location
+</span><span class="hs-operator hs-var">`catch`</span></span><span> </span><span class="hs-glyph">\</span><span class="hs-special">(</span><span id="local-6989586621679687465"><span class="annot"><span class="annottext">SomeException
+</span><a href="#local-6989586621679687465"><span class="hs-identifier hs-var">e</span></a></span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">SomeException</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-338"></span><span>          </span><span id="local-6989586621679687466"><span class="annot"><span class="annottext">Location
+</span><a href="#local-6989586621679687466"><span class="hs-identifier hs-var">loc</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Operation -&gt; IO Location
 </span><a href="MLIR.Native.html#getOperationLocation"><span class="hs-identifier hs-var">getOperationLocation</span></a></span><span> </span><span class="annot"><span class="annottext">Operation
-</span><a href="#local-6989586621679686102"><span class="hs-identifier hs-var">operation</span></a></span><span>
+</span><a href="#local-6989586621679687459"><span class="hs-identifier hs-var">operation</span></a></span><span>
 </span><span id="line-339"></span><span>          </span><span class="annot"><span class="annottext">Location -&gt; ByteString -&gt; IO ()
 </span><a href="MLIR.Native.Diagnostics.html#emitError"><span class="hs-identifier hs-var">emitError</span></a></span><span> </span><span class="annot"><span class="annottext">Location
-</span><a href="#local-6989586621679686109"><span class="hs-identifier hs-var">loc</span></a></span><span> </span><span class="annot"><span class="annottext">(ByteString -&gt; IO ()) -&gt; ByteString -&gt; IO ()
+</span><a href="#local-6989586621679687466"><span class="hs-identifier hs-var">loc</span></a></span><span> </span><span class="annot"><span class="annottext">(ByteString -&gt; IO ()) -&gt; ByteString -&gt; IO ()
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">LazyByteString -&gt; ByteString
 </span><span class="hs-identifier hs-var">BSL.toStrict</span></span><span> </span><span class="annot"><span class="annottext">(LazyByteString -&gt; ByteString) -&gt; LazyByteString -&gt; ByteString
@@ -674,10 +674,10 @@ forall a. Semigroup a =&gt; a -&gt; a -&gt; a
 </span><span class="hs-operator hs-var">&lt;&gt;</span></span><span> </span><span class="annot"><span class="annottext">SomeException -&gt; String
 forall e. Exception e =&gt; e -&gt; String
 </span><span class="hs-identifier hs-var">displayException</span></span><span> </span><span class="annot"><span class="annottext">SomeException
-</span><a href="#local-6989586621679686108"><span class="hs-identifier hs-var">e</span></a></span><span>
+</span><a href="#local-6989586621679687465"><span class="hs-identifier hs-var">e</span></a></span><span>
 </span><span id="line-341"></span><span>          </span><span class="annot"><span class="annottext">ExternalPass -&gt; IO ()
 </span><a href="MLIR.Native.Pass.html#signalPassFailure"><span class="hs-identifier hs-var">signalPassFailure</span></a></span><span> </span><span class="annot"><span class="annottext">ExternalPass
-</span><a href="#local-6989586621679686105"><span class="hs-identifier hs-var">externalPassHandle</span></a></span><span>
+</span><a href="#local-6989586621679687462"><span class="hs-identifier hs-var">externalPassHandle</span></a></span><span>
 </span><span id="line-342"></span><span>        </span><span class="annot"><span class="annottext">CInt -&gt; IO CInt
 forall a. a -&gt; IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
@@ -688,29 +688,29 @@ forall (m :: * -&gt; *) r. Monad m =&gt; ContT r m r -&gt; m r
 </span><span class="hs-identifier hs-var">evalContT</span></span><span> </span><span class="annot"><span class="annottext">(ContT Pass IO Pass -&gt; IO Pass) -&gt; ContT Pass IO Pass -&gt; IO Pass
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-344"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679686113"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686113"><span class="hs-identifier hs-var">namePtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686114"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679686114"><span class="hs-identifier hs-var">nameLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ContT Pass IO (Ptr CChar, CSize)
+</span><span id="line-344"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679687470"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687470"><span class="hs-identifier hs-var">namePtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687471"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687471"><span class="hs-identifier hs-var">nameLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ContT Pass IO (Ptr CChar, CSize)
 forall {r}. ByteString -&gt; ContT r IO (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686115"><span class="hs-identifier hs-var">byteStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686087"><span class="hs-identifier hs-var">passName</span></a></span><span>
-</span><span id="line-345"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679686116"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686116"><span class="hs-identifier hs-var">argPtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686117"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679686117"><span class="hs-identifier hs-var">argLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ContT Pass IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687472"><span class="hs-identifier hs-var">byteStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687444"><span class="hs-identifier hs-var">passName</span></a></span><span>
+</span><span id="line-345"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679687473"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687473"><span class="hs-identifier hs-var">argPtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687474"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687474"><span class="hs-identifier hs-var">argLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ContT Pass IO (Ptr CChar, CSize)
 forall {r}. ByteString -&gt; ContT r IO (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686115"><span class="hs-identifier hs-var">byteStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686088"><span class="hs-identifier hs-var">passArgument</span></a></span><span>
-</span><span id="line-346"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679686118"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686118"><span class="hs-identifier hs-var">descPtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686119"><span class="annot"><span class="annottext">CSize
-</span><a href="#local-6989586621679686119"><span class="hs-identifier hs-var">descLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ContT Pass IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687472"><span class="hs-identifier hs-var">byteStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687445"><span class="hs-identifier hs-var">passArgument</span></a></span><span>
+</span><span id="line-346"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679687475"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687475"><span class="hs-identifier hs-var">descPtr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687476"><span class="annot"><span class="annottext">CSize
+</span><a href="#local-6989586621679687476"><span class="hs-identifier hs-var">descLen</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ContT Pass IO (Ptr CChar, CSize)
 forall {r}. ByteString -&gt; ContT r IO (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686115"><span class="hs-identifier hs-var">byteStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686089"><span class="hs-identifier hs-var">passDescription</span></a></span><span>
-</span><span id="line-347"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679686120"><span class="annot"><span class="annottext">CIntPtr
-</span><a href="#local-6989586621679686120"><span class="hs-identifier hs-var">numDeps</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686121"><span class="annot"><span class="annottext">Ptr DialectHandle
-</span><a href="#local-6989586621679686121"><span class="hs-identifier hs-var">depsPtr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-348"></span><span>      </span><span id="local-6989586621679686122"><span class="annot"><span class="annottext">Ptr DialectHandle
-</span><a href="#local-6989586621679686122"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">((Ptr DialectHandle -&gt; IO Pass) -&gt; IO Pass)
+</span><a href="#local-6989586621679687472"><span class="hs-identifier hs-var">byteStringRef</span></a></span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687446"><span class="hs-identifier hs-var">passDescription</span></a></span><span>
+</span><span id="line-347"></span><span>    </span><span class="hs-special">(</span><span id="local-6989586621679687477"><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679687477"><span class="hs-identifier hs-var">numDeps</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687478"><span class="annot"><span class="annottext">Ptr DialectHandle
+</span><a href="#local-6989586621679687478"><span class="hs-identifier hs-var">depsPtr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-348"></span><span>      </span><span id="local-6989586621679687479"><span class="annot"><span class="annottext">Ptr DialectHandle
+</span><a href="#local-6989586621679687479"><span class="hs-identifier hs-var">ptr</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">((Ptr DialectHandle -&gt; IO Pass) -&gt; IO Pass)
 -&gt; ContT Pass IO (Ptr DialectHandle)
 forall {k} (r :: k) (m :: k -&gt; *) a.
 ((a -&gt; m r) -&gt; m r) -&gt; ContT r m a
@@ -722,7 +722,7 @@ forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">[DialectHandle] -&gt; (Ptr DialectHandle -&gt; IO Pass) -&gt; IO Pass
 forall a b. Storable a =&gt; [a] -&gt; (Ptr a -&gt; IO b) -&gt; IO b
 </span><span class="hs-identifier hs-var">withArray</span></span><span> </span><span class="annot"><span class="annottext">[DialectHandle]
-</span><a href="#local-6989586621679686091"><span class="hs-identifier hs-var">passDependentDialects</span></a></span><span>
+</span><a href="#local-6989586621679687448"><span class="hs-identifier hs-var">passDependentDialects</span></a></span><span>
 </span><span id="line-349"></span><span>      </span><span class="annot"><span class="annottext">(CIntPtr, Ptr DialectHandle)
 -&gt; ContT Pass IO (CIntPtr, Ptr DialectHandle)
 forall a. a -&gt; ContT Pass IO a
@@ -735,8 +735,8 @@ forall a b. (a -&gt; b) -&gt; a -&gt; b
 forall a. [a] -&gt; Int
 forall (t :: * -&gt; *) a. Foldable t =&gt; t a -&gt; Int
 </span><span class="hs-identifier hs-var">length</span></span><span> </span><span class="annot"><span class="annottext">[DialectHandle]
-</span><a href="#local-6989586621679686091"><span class="hs-identifier hs-var">passDependentDialects</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Ptr DialectHandle
-</span><a href="#local-6989586621679686122"><span class="hs-identifier hs-var">ptr</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679687448"><span class="hs-identifier hs-var">passDependentDialects</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Ptr DialectHandle
+</span><a href="#local-6989586621679687479"><span class="hs-identifier hs-var">ptr</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-350"></span><span>    </span><span class="annot"><span class="annottext">IO Pass -&gt; ContT Pass IO Pass
 forall a. IO a -&gt; ContT Pass IO a
 forall (m :: * -&gt; *) a. MonadIO m =&gt; IO a -&gt; m a
@@ -747,11 +747,11 @@ forall a. IO a -&gt; IO a
 </span><span class="hs-identifier hs-var">mask_</span></span><span> </span><span class="annot"><span class="annottext">(IO Pass -&gt; IO Pass) -&gt; IO Pass -&gt; IO Pass
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-351"></span><span>      </span><span id="local-6989586621679686128"><span class="annot"><span class="annottext">Ptr ()
-</span><a href="#local-6989586621679686128"><span class="hs-identifier hs-var">userData</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Callback2 -&gt; IO (Ptr ())
+</span><span id="line-351"></span><span>      </span><span id="local-6989586621679687485"><span class="annot"><span class="annottext">Ptr ()
+</span><a href="#local-6989586621679687485"><span class="hs-identifier hs-var">userData</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Callback2 -&gt; IO (Ptr ())
 forall a. a -&gt; IO (Ptr ())
 </span><a href="MLIR.Native.Callback.html#newUserData"><span class="hs-identifier hs-var">newUserData</span></a></span><span> </span><span class="annot"><span class="annottext">Callback2
-</span><a href="#local-6989586621679686099"><span class="hs-identifier hs-var">callback</span></a></span><span>
+</span><a href="#local-6989586621679687456"><span class="hs-identifier hs-var">callback</span></a></span><span>
 </span><span id="line-352"></span><span>      </span><span class="annot"><span class="">[C.block| MlirPass {
         MlirExternalPassCallbacks callbacks = {
           NULL, HaskellMlirFreeUserData, NULL, HaskellMlirCloneUserData,
@@ -766,12 +766,12 @@ forall a. a -&gt; IO (Ptr ())
             callbacks, $(void* userData));
       } |]</span></span><span>
 </span><span id="line-365"></span><span>  </span><span class="hs-keyword">where</span><span>
-</span><span id="line-366"></span><span>    </span><span id="local-6989586621679686115"><span class="annot"><span class="annottext">byteStringRef :: ByteString -&gt; ContT r IO (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686115"><span class="hs-identifier hs-var hs-var">byteStringRef</span></a></span></span><span> </span><span id="local-6989586621679686159"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686159"><span class="hs-identifier hs-var">bs</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-367"></span><span>      </span><span class="hs-special">(</span><span id="local-6989586621679686160"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686160"><span class="hs-identifier hs-var">ptr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679686161"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679686161"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">(((Ptr CChar, Int) -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr CChar, Int)
+</span><span id="line-366"></span><span>    </span><span id="local-6989586621679687472"><span class="annot"><span class="annottext">byteStringRef :: ByteString -&gt; ContT r IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687472"><span class="hs-identifier hs-var hs-var">byteStringRef</span></a></span></span><span> </span><span id="local-6989586621679687516"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687516"><span class="hs-identifier hs-var">bs</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-367"></span><span>      </span><span class="hs-special">(</span><span id="local-6989586621679687517"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687517"><span class="hs-identifier hs-var">ptr</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679687518"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679687518"><span class="hs-identifier hs-var">len</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">(((Ptr CChar, Int) -&gt; IO r) -&gt; IO r) -&gt; ContT r IO (Ptr CChar, Int)
 forall {k} (r :: k) (m :: k -&gt; *) a.
 ((a -&gt; m r) -&gt; m r) -&gt; ContT r m a
 </span><span class="hs-identifier hs-var">ContT</span></span><span> </span><span class="annot"><span class="annottext">((((Ptr CChar, Int) -&gt; IO r) -&gt; IO r)
@@ -782,27 +782,27 @@ forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; ((Ptr CChar, Int) -&gt; IO r) -&gt; IO r
 forall a. ByteString -&gt; ((Ptr CChar, Int) -&gt; IO a) -&gt; IO a
 </span><span class="hs-identifier hs-var">BS.unsafeUseAsCStringLen</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686159"><span class="hs-identifier hs-var">bs</span></a></span><span>
+</span><a href="#local-6989586621679687516"><span class="hs-identifier hs-var">bs</span></a></span><span>
 </span><span id="line-368"></span><span>      </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; ContT r IO (Ptr CChar, CSize)
 forall a. a -&gt; ContT r IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686160"><span class="hs-identifier hs-var">ptr</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CSize
+</span><a href="#local-6989586621679687517"><span class="hs-identifier hs-var">ptr</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CSize
 forall a b. (Integral a, Num b) =&gt; a -&gt; b
 </span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679686161"><span class="hs-identifier hs-var">len</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CSize</span></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679687518"><span class="hs-identifier hs-var">len</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CSize</span></span><span class="hs-special">)</span><span>
 </span><span id="line-369"></span><span>
 </span><span id="line-370"></span><span class="hs-comment">-- | Allocate a new unique 'TypeID'. It remains valid until the allocator is</span><span>
 </span><span id="line-371"></span><span class="hs-comment">-- destroyed.</span><span>
 </span><span id="line-372"></span><span class="annot"><a href="MLIR.Native.Pass.html#allocateTypeID"><span class="hs-identifier hs-type">allocateTypeID</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#TypeIDAllocator"><span class="hs-identifier hs-type">TypeIDAllocator</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#TypeID"><span class="hs-identifier hs-type">TypeID</span></a></span><span>
 </span><span id="line-373"></span><span id="allocateTypeID"><span class="annot"><span class="annottext">allocateTypeID :: TypeIDAllocator -&gt; IO TypeID
-</span><a href="MLIR.Native.Pass.html#allocateTypeID"><span class="hs-identifier hs-var hs-var">allocateTypeID</span></a></span></span><span> </span><span id="local-6989586621679686163"><span class="annot"><span class="annottext">TypeIDAllocator
-</span><a href="#local-6989586621679686163"><span class="hs-identifier hs-var">allocator</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#allocateTypeID"><span class="hs-identifier hs-var hs-var">allocateTypeID</span></a></span></span><span> </span><span id="local-6989586621679687520"><span class="annot"><span class="annottext">TypeIDAllocator
+</span><a href="#local-6989586621679687520"><span class="hs-identifier hs-var">allocator</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-374"></span><span>  </span><span class="annot"><span class="">[C.exp| MlirTypeID { mlirTypeIDAllocatorAllocateTypeID($(MlirTypeIDAllocator allocator)) } |]</span></span><span>
 </span><span id="line-375"></span><span>
 </span><span id="line-376"></span><span class="hs-comment">-- | Run an action with a 'TypeIDAllocator'. All 'TypeID's allocated from it</span><span>
 </span><span id="line-377"></span><span class="hs-comment">-- (and passes using them) must not be used after it is destroyed.</span><span>
-</span><span id="line-378"></span><span id="local-6989586621679685700"><span class="annot"><a href="MLIR.Native.Pass.html#withTypeIDAllocator"><span class="hs-identifier hs-type">withTypeIDAllocator</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#TypeIDAllocator"><span class="hs-identifier hs-type">TypeIDAllocator</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679685700"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679685700"><span class="hs-identifier hs-type">a</span></a></span></span><span>
+</span><span id="line-378"></span><span id="local-6989586621679687057"><span class="annot"><a href="MLIR.Native.Pass.html#withTypeIDAllocator"><span class="hs-identifier hs-type">withTypeIDAllocator</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.Native.FFI.html#TypeIDAllocator"><span class="hs-identifier hs-type">TypeIDAllocator</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679687057"><span class="hs-identifier hs-type">a</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="annot"><a href="#local-6989586621679687057"><span class="hs-identifier hs-type">a</span></a></span></span><span>
 </span><span id="line-379"></span><span id="withTypeIDAllocator"><span class="annot"><span class="annottext">withTypeIDAllocator :: forall a. (TypeIDAllocator -&gt; IO a) -&gt; IO a
 </span><a href="MLIR.Native.Pass.html#withTypeIDAllocator"><span class="hs-identifier hs-var hs-var">withTypeIDAllocator</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO TypeIDAllocator
 -&gt; (TypeIDAllocator -&gt; IO ()) -&gt; (TypeIDAllocator -&gt; IO a) -&gt; IO a
@@ -810,8 +810,8 @@ forall a b c. IO a -&gt; (a -&gt; IO b) -&gt; (a -&gt; IO c) -&gt; IO c
 </span><span class="hs-identifier hs-var">bracket</span></span><span>
 </span><span id="line-380"></span><span>  </span><span class="annot"><span class="annottext">IO TypeIDAllocator
 </span><span class="">[C.exp| MlirTypeIDAllocator { mlirTypeIDAllocatorCreate() } |]</span></span><span>
-</span><span id="line-381"></span><span>  </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span id="local-6989586621679686168"><span class="annot"><span class="annottext">TypeIDAllocator
-</span><a href="#local-6989586621679686168"><span class="hs-identifier hs-var">a</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| void { mlirTypeIDAllocatorDestroy($(MlirTypeIDAllocator a)) } |]</span></span><span class="hs-special">)</span><span>
+</span><span id="line-381"></span><span>  </span><span class="hs-special">(</span><span class="hs-glyph">\</span><span id="local-6989586621679687525"><span class="annot"><span class="annottext">TypeIDAllocator
+</span><a href="#local-6989586621679687525"><span class="hs-identifier hs-var">a</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| void { mlirTypeIDAllocatorDestroy($(MlirTypeIDAllocator a)) } |]</span></span><span class="hs-special">)</span><span>
 </span><span id="line-382"></span><span>
 </span><span id="line-383"></span><span class="hs-comment">-- | A process-wide allocator used by 'createExternalPass', protected by an</span><span>
 </span><span id="line-384"></span><span class="hs-comment">-- 'MVar' because @mlir::TypeIDAllocator::allocate@ is not thread-safe.</span><span>
@@ -855,29 +855,29 @@ forall k a. Map k a
 </span><span id="line-394"></span><span>
 </span><span id="line-395"></span><span class="annot"><a href="MLIR.Native.Pass.html#internString"><span class="hs-identifier hs-type">internString</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">BS.ByteString</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier hs-type">CString</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CSize</span></span><span class="hs-special">)</span><span>
 </span><span id="line-396"></span><span id="internString"><span class="annot"><span class="annottext">internString :: ByteString -&gt; IO (Ptr CChar, CSize)
-</span><a href="MLIR.Native.Pass.html#internString"><span class="hs-identifier hs-var hs-var">internString</span></a></span></span><span> </span><span id="local-6989586621679686178"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686178"><span class="hs-identifier hs-var">str</span></a></span></span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; Bool
+</span><a href="MLIR.Native.Pass.html#internString"><span class="hs-identifier hs-var hs-var">internString</span></a></span></span><span> </span><span id="local-6989586621679687535"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687535"><span class="hs-identifier hs-var">str</span></a></span></span><span> </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; Bool
 </span><span class="hs-identifier hs-var">BS.null</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686178"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687535"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a. a -&gt; IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Ptr CChar
 forall a. Ptr a
 </span><span class="hs-identifier hs-var">nullPtr</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">CSize
 </span><span class="hs-number">0</span></span><span class="hs-special">)</span><span>
-</span><span id="line-397"></span><span class="annot"><a href="MLIR.Native.Pass.html#internString"><span class="hs-identifier hs-var">internString</span></a></span><span> </span><span id="local-6989586621679686180"><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686180"><span class="hs-identifier hs-var">str</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
+</span><span id="line-397"></span><span class="annot"><a href="MLIR.Native.Pass.html#internString"><span class="hs-identifier hs-var">internString</span></a></span><span> </span><span id="local-6989586621679687537"><span class="annot"><span class="annottext">ByteString
+</span><a href="#local-6989586621679687537"><span class="hs-identifier hs-var">str</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">IO (Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a. IO a -&gt; IO a
 </span><span class="hs-identifier hs-var">mask_</span></span><span> </span><span class="annot"><span class="annottext">(IO (Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize))
 -&gt; IO (Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-398"></span><span>  </span><span id="local-6989586621679686181"><span class="annot"><span class="annottext">Maybe (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686181"><span class="hs-identifier hs-var">existing</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><span id="line-398"></span><span>  </span><span id="local-6989586621679687538"><span class="annot"><span class="annottext">Maybe (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687538"><span class="hs-identifier hs-var">existing</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">ByteString
 -&gt; Map ByteString (Ptr CChar, CSize) -&gt; Maybe (Ptr CChar, CSize)
 forall k a. Ord k =&gt; k -&gt; Map k a -&gt; Maybe a
 </span><span class="hs-identifier hs-var">M.lookup</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686180"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="annot"><span class="annottext">(Map ByteString (Ptr CChar, CSize) -&gt; Maybe (Ptr CChar, CSize))
+</span><a href="#local-6989586621679687537"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="annot"><span class="annottext">(Map ByteString (Ptr CChar, CSize) -&gt; Maybe (Ptr CChar, CSize))
 -&gt; IO (Map ByteString (Ptr CChar, CSize))
 -&gt; IO (Maybe (Ptr CChar, CSize))
 forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
@@ -887,115 +887,115 @@ forall a. IORef a -&gt; IO a
 </span><span class="hs-identifier hs-var">readIORef</span></span><span> </span><span class="annot"><span class="annottext">IORef (Map ByteString (Ptr CChar, CSize))
 </span><a href="MLIR.Native.Pass.html#internedStrings"><span class="hs-identifier hs-var">internedStrings</span></a></span><span>
 </span><span id="line-399"></span><span>  </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Maybe (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686181"><span class="hs-identifier hs-var">existing</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-400"></span><span>    </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span id="local-6989586621679686184"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686184"><span class="hs-identifier hs-var">interned</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687538"><span class="hs-identifier hs-var">existing</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-400"></span><span>    </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span id="local-6989586621679687541"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687541"><span class="hs-identifier hs-var">interned</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a. a -&gt; IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686184"><span class="hs-identifier hs-var">interned</span></a></span><span>
+</span><a href="#local-6989586621679687541"><span class="hs-identifier hs-var">interned</span></a></span><span>
 </span><span id="line-401"></span><span>    </span><span class="annot"><span class="annottext">Maybe (Ptr CChar, CSize)
 </span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-402"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686185"><span class="annot"><span class="annottext">len :: Int
-</span><a href="#local-6989586621679686185"><span class="hs-identifier hs-var hs-var">len</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; Int
+</span><span id="line-402"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687542"><span class="annot"><span class="annottext">len :: Int
+</span><a href="#local-6989586621679687542"><span class="hs-identifier hs-var hs-var">len</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString -&gt; Int
 </span><span class="hs-identifier hs-var">BS.length</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686180"><span class="hs-identifier hs-var">str</span></a></span><span>
-</span><span id="line-403"></span><span>      </span><span id="local-6989586621679686187"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686187"><span class="hs-identifier hs-var">copy</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Int -&gt; IO (Ptr CChar)
+</span><a href="#local-6989586621679687537"><span class="hs-identifier hs-var">str</span></a></span><span>
+</span><span id="line-403"></span><span>      </span><span id="local-6989586621679687544"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687544"><span class="hs-identifier hs-var">copy</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Int -&gt; IO (Ptr CChar)
 forall a. Int -&gt; IO (Ptr a)
 </span><span class="hs-identifier hs-var">mallocBytes</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679686185"><span class="hs-identifier hs-var">len</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Int
+</span><a href="#local-6989586621679687542"><span class="hs-identifier hs-var">len</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Int
 forall a. Num a =&gt; a -&gt; a -&gt; a
 </span><span class="hs-operator hs-var">+</span></span><span> </span><span class="annot"><span class="annottext">Int
 </span><span class="hs-number">1</span></span><span class="hs-special">)</span><span>
 </span><span id="line-404"></span><span>      </span><span class="annot"><span class="annottext">ByteString -&gt; (Ptr CChar -&gt; IO ()) -&gt; IO ()
 forall a. ByteString -&gt; (Ptr CChar -&gt; IO a) -&gt; IO a
 </span><span class="hs-identifier hs-var">BS.unsafeUseAsCString</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686180"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686190"><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686190"><span class="hs-identifier hs-var">src</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Ptr CChar -&gt; Ptr CChar -&gt; Int -&gt; IO ()
+</span><a href="#local-6989586621679687537"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679687547"><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687547"><span class="hs-identifier hs-var">src</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Ptr CChar -&gt; Ptr CChar -&gt; Int -&gt; IO ()
 forall a. Ptr a -&gt; Ptr a -&gt; Int -&gt; IO ()
 </span><span class="hs-identifier hs-var">copyBytes</span></span><span> </span><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686187"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686190"><span class="hs-identifier hs-var">src</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679686185"><span class="hs-identifier hs-var">len</span></a></span><span>
+</span><a href="#local-6989586621679687544"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687547"><span class="hs-identifier hs-var">src</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679687542"><span class="hs-identifier hs-var">len</span></a></span><span>
 </span><span id="line-405"></span><span>      </span><span class="annot"><span class="annottext">Ptr CChar -&gt; Int -&gt; CChar -&gt; IO ()
 forall b. Ptr b -&gt; Int -&gt; CChar -&gt; IO ()
 forall a b. Storable a =&gt; Ptr b -&gt; Int -&gt; a -&gt; IO ()
 </span><span class="hs-identifier hs-var">pokeByteOff</span></span><span> </span><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686187"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679686185"><span class="hs-identifier hs-var">len</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">CChar
+</span><a href="#local-6989586621679687544"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679687542"><span class="hs-identifier hs-var">len</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">CChar
 </span><span class="hs-number">0</span></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">C.CChar</span></span><span class="hs-special">)</span><span>
-</span><span id="line-406"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686191"><span class="annot"><span class="annottext">interned :: (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686191"><span class="hs-identifier hs-var hs-var">interned</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686187"><span class="hs-identifier hs-var">copy</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CSize
+</span><span id="line-406"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687548"><span class="annot"><span class="annottext">interned :: (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687548"><span class="hs-identifier hs-var hs-var">interned</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Ptr CChar
+</span><a href="#local-6989586621679687544"><span class="hs-identifier hs-var">copy</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CSize
 forall a b. (Integral a, Num b) =&gt; a -&gt; b
 </span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679686185"><span class="hs-identifier hs-var">len</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-407"></span><span>      </span><span id="local-6989586621679686192"><span class="annot"><span class="annottext">Either (Ptr CChar, CSize) (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686192"><span class="hs-identifier hs-var">res</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IORef (Map ByteString (Ptr CChar, CSize))
+</span><a href="#local-6989586621679687542"><span class="hs-identifier hs-var">len</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-407"></span><span>      </span><span id="local-6989586621679687549"><span class="annot"><span class="annottext">Either (Ptr CChar, CSize) (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687549"><span class="hs-identifier hs-var">res</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">IORef (Map ByteString (Ptr CChar, CSize))
 -&gt; (Map ByteString (Ptr CChar, CSize)
     -&gt; (Map ByteString (Ptr CChar, CSize),
         Either (Ptr CChar, CSize) (Ptr CChar, CSize)))
 -&gt; IO (Either (Ptr CChar, CSize) (Ptr CChar, CSize))
 forall a b. IORef a -&gt; (a -&gt; (a, b)) -&gt; IO b
 </span><span class="hs-identifier hs-var">atomicModifyIORef'</span></span><span> </span><span class="annot"><span class="annottext">IORef (Map ByteString (Ptr CChar, CSize))
-</span><a href="MLIR.Native.Pass.html#internedStrings"><span class="hs-identifier hs-var">internedStrings</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679686194"><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686194"><span class="hs-identifier hs-var">m</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><a href="MLIR.Native.Pass.html#internedStrings"><span class="hs-identifier hs-var">internedStrings</span></a></span><span> </span><span class="hs-glyph">\</span><span id="local-6989586621679687551"><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687551"><span class="hs-identifier hs-var">m</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">ByteString
 -&gt; Map ByteString (Ptr CChar, CSize) -&gt; Maybe (Ptr CChar, CSize)
 forall k a. Ord k =&gt; k -&gt; Map k a -&gt; Maybe a
 </span><span class="hs-identifier hs-var">M.lookup</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686180"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686194"><span class="hs-identifier hs-var">m</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-408"></span><span>        </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span id="local-6989586621679686195"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686195"><span class="hs-identifier hs-var">other</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686194"><span class="hs-identifier hs-var">m</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; Either (Ptr CChar, CSize) (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687537"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687551"><span class="hs-identifier hs-var">m</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-408"></span><span>        </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span id="local-6989586621679687552"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687552"><span class="hs-identifier hs-var">other</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687551"><span class="hs-identifier hs-var">m</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; Either (Ptr CChar, CSize) (Ptr CChar, CSize)
 forall a b. a -&gt; Either a b
 </span><span class="hs-identifier hs-var">Left</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686195"><span class="hs-identifier hs-var">other</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679687552"><span class="hs-identifier hs-var">other</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-409"></span><span>        </span><span class="annot"><span class="annottext">Maybe (Ptr CChar, CSize)
 </span><span class="hs-identifier hs-var">Nothing</span></span><span> </span><span class="hs-glyph">-&gt;</span><span>
-</span><span id="line-410"></span><span>          </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679686196"><span class="annot"><span class="annottext">m' :: Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686196"><span class="hs-identifier hs-var hs-var">m'</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
+</span><span id="line-410"></span><span>          </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679687553"><span class="annot"><span class="annottext">m' :: Map ByteString (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687553"><span class="hs-identifier hs-var hs-var">m'</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">ByteString
 -&gt; (Ptr CChar, CSize)
 -&gt; Map ByteString (Ptr CChar, CSize)
 -&gt; Map ByteString (Ptr CChar, CSize)
 forall k a. Ord k =&gt; k -&gt; a -&gt; Map k a -&gt; Map k a
 </span><span class="hs-identifier hs-var">M.insert</span></span><span> </span><span class="annot"><span class="annottext">ByteString
-</span><a href="#local-6989586621679686180"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686191"><span class="hs-identifier hs-var">interned</span></a></span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686194"><span class="hs-identifier hs-var">m</span></a></span><span>
+</span><a href="#local-6989586621679687537"><span class="hs-identifier hs-var">str</span></a></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687548"><span class="hs-identifier hs-var">interned</span></a></span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687551"><span class="hs-identifier hs-var">m</span></a></span><span>
 </span><span id="line-411"></span><span>          </span><span class="hs-keyword">in</span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686196"><span class="hs-identifier hs-var">m'</span></a></span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687553"><span class="hs-identifier hs-var">m'</span></a></span><span> </span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
 -&gt; (Map ByteString (Ptr CChar, CSize),
     Either (Ptr CChar, CSize) (Ptr CChar, CSize))
 -&gt; (Map ByteString (Ptr CChar, CSize),
     Either (Ptr CChar, CSize) (Ptr CChar, CSize))
 forall a b. a -&gt; b -&gt; b
 </span><span class="hs-operator hs-var">`seq`</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Map ByteString (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686196"><span class="hs-identifier hs-var">m'</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; Either (Ptr CChar, CSize) (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687553"><span class="hs-identifier hs-var">m'</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; Either (Ptr CChar, CSize) (Ptr CChar, CSize)
 forall a b. b -&gt; Either a b
 </span><span class="hs-identifier hs-var">Right</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686191"><span class="hs-identifier hs-var">interned</span></a></span><span class="hs-special">)</span><span>
+</span><a href="#local-6989586621679687548"><span class="hs-identifier hs-var">interned</span></a></span><span class="hs-special">)</span><span>
 </span><span id="line-412"></span><span>      </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Either (Ptr CChar, CSize) (Ptr CChar, CSize)
-</span><a href="#local-6989586621679686192"><span class="hs-identifier hs-var">res</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-413"></span><span>        </span><span class="annot"><span class="hs-identifier hs-type">Left</span></span><span> </span><span id="local-6989586621679686198"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686198"><span class="hs-identifier hs-var">other</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Ptr CChar -&gt; IO ()
+</span><a href="#local-6989586621679687549"><span class="hs-identifier hs-var">res</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-413"></span><span>        </span><span class="annot"><span class="hs-identifier hs-type">Left</span></span><span> </span><span id="local-6989586621679687555"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687555"><span class="hs-identifier hs-var">other</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Ptr CChar -&gt; IO ()
 forall a. Ptr a -&gt; IO ()
 </span><span class="hs-identifier hs-var">free</span></span><span> </span><span class="annot"><span class="annottext">Ptr CChar
-</span><a href="#local-6989586621679686187"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">IO () -&gt; IO (Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687544"><span class="hs-identifier hs-var">copy</span></a></span><span> </span><span class="annot"><span class="annottext">IO () -&gt; IO (Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a b. IO a -&gt; IO b -&gt; IO b
 forall (m :: * -&gt; *) a b. Monad m =&gt; m a -&gt; m b -&gt; m b
 </span><span class="hs-operator hs-var">&gt;&gt;</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a. a -&gt; IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686198"><span class="hs-identifier hs-var">other</span></a></span><span>
-</span><span id="line-414"></span><span>        </span><span class="annot"><span class="hs-identifier hs-type">Right</span></span><span> </span><span id="local-6989586621679686199"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686199"><span class="hs-identifier hs-var">inserted</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
+</span><a href="#local-6989586621679687555"><span class="hs-identifier hs-var">other</span></a></span><span>
+</span><span id="line-414"></span><span>        </span><span class="annot"><span class="hs-identifier hs-type">Right</span></span><span> </span><span id="local-6989586621679687556"><span class="annot"><span class="annottext">(Ptr CChar, CSize)
+</span><a href="#local-6989586621679687556"><span class="hs-identifier hs-var">inserted</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize) -&gt; IO (Ptr CChar, CSize)
 forall a. a -&gt; IO a
 forall (m :: * -&gt; *) a. Monad m =&gt; a -&gt; m a
 </span><span class="hs-identifier hs-var">return</span></span><span> </span><span class="annot"><span class="annottext">(Ptr CChar, CSize)
-</span><a href="#local-6989586621679686199"><span class="hs-identifier hs-var">inserted</span></a></span><span>
+</span><a href="#local-6989586621679687556"><span class="hs-identifier hs-var">inserted</span></a></span><span>
 </span><span id="line-415"></span><span>
 </span><span id="line-416"></span><span class="annot"><span class="hs-comment">-- | Dialect handles commonly needed as 'passDependentDialects'.</span></span><span>
 </span><span id="line-417"></span><span class="annot"><a href="MLIR.Native.Pass.html#arithDialectHandle"><span class="hs-identifier hs-type">arithDialectHandle</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#funcDialectHandle"><span class="hs-identifier hs-type">funcDialectHandle</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.Native.Pass.html#llvmDialectHandle"><span class="hs-identifier hs-type">llvmDialectHandle</span></a></span><span class="hs-special">,</span><span>
@@ -1039,56 +1039,56 @@ forall a. IO a -&gt; a
 </span><span id="line-435"></span><span>
 </span><span id="line-436"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertMemRefToLLVMPass"><span class="hs-identifier hs-type">addConvertMemRefToLLVMPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-437"></span><span id="addConvertMemRefToLLVMPass"><span class="annot"><span class="annottext">addConvertMemRefToLLVMPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertMemRefToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertMemRefToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679686205"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686205"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertMemRefToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertMemRefToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679687562"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687562"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-438"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionFinalizeMemRefToLLVMConversionPass())
   } |]</span></span><span>
 </span><span id="line-441"></span><span>
 </span><span id="line-442"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertArithToLLVMPass"><span class="hs-identifier hs-type">addConvertArithToLLVMPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-443"></span><span id="addConvertArithToLLVMPass"><span class="annot"><span class="annottext">addConvertArithToLLVMPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertArithToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertArithToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679686209"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686209"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertArithToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertArithToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679687566"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687566"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-444"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionArithToLLVMConversionPass())
   } |]</span></span><span>
 </span><span id="line-447"></span><span>
 </span><span id="line-448"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertControlFlowToLLVMPass"><span class="hs-identifier hs-type">addConvertControlFlowToLLVMPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-449"></span><span id="addConvertControlFlowToLLVMPass"><span class="annot"><span class="annottext">addConvertControlFlowToLLVMPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertControlFlowToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertControlFlowToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679686213"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686213"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertControlFlowToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertControlFlowToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679687570"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687570"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-450"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionConvertControlFlowToLLVMPass())
   } |]</span></span><span>
 </span><span id="line-453"></span><span>
 </span><span id="line-454"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertFuncToLLVMPass"><span class="hs-identifier hs-type">addConvertFuncToLLVMPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-455"></span><span id="addConvertFuncToLLVMPass"><span class="annot"><span class="annottext">addConvertFuncToLLVMPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertFuncToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertFuncToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679686217"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686217"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertFuncToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertFuncToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679687574"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687574"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-456"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionConvertFuncToLLVMPass())
   } |]</span></span><span>
 </span><span id="line-459"></span><span>
 </span><span id="line-460"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertUBToLLVMPass"><span class="hs-identifier hs-type">addConvertUBToLLVMPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-461"></span><span id="addConvertUBToLLVMPass"><span class="annot"><span class="annottext">addConvertUBToLLVMPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertUBToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertUBToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679686221"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686221"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertUBToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertUBToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679687578"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687578"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-462"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionUBToLLVMConversionPass())
   } |]</span></span><span>
 </span><span id="line-465"></span><span>
 </span><span id="line-466"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertVectorToLLVMPass"><span class="hs-identifier hs-type">addConvertVectorToLLVMPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-467"></span><span id="addConvertVectorToLLVMPass"><span class="annot"><span class="annottext">addConvertVectorToLLVMPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertVectorToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertVectorToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679686225"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686225"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertVectorToLLVMPass"><span class="hs-identifier hs-var hs-var">addConvertVectorToLLVMPass</span></a></span></span><span> </span><span id="local-6989586621679687582"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687582"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-468"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionConvertVectorToLLVMPass())
   } |]</span></span><span>
 </span><span id="line-471"></span><span>
 </span><span id="line-472"></span><span class="annot"><a href="MLIR.Native.Pass.html#addConvertReconcileUnrealizedCastsPass"><span class="hs-identifier hs-type">addConvertReconcileUnrealizedCastsPass</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#PassManager"><span class="hs-identifier hs-type">PassManager</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">IO</span></span><span> </span><span class="hs-special">(</span><span class="hs-special">)</span><span>
 </span><span id="line-473"></span><span id="addConvertReconcileUnrealizedCastsPass"><span class="annot"><span class="annottext">addConvertReconcileUnrealizedCastsPass :: PassManager -&gt; IO ()
-</span><a href="MLIR.Native.Pass.html#addConvertReconcileUnrealizedCastsPass"><span class="hs-identifier hs-var hs-var">addConvertReconcileUnrealizedCastsPass</span></a></span></span><span> </span><span id="local-6989586621679686229"><span class="annot"><span class="annottext">PassManager
-</span><a href="#local-6989586621679686229"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><a href="MLIR.Native.Pass.html#addConvertReconcileUnrealizedCastsPass"><span class="hs-identifier hs-var hs-var">addConvertReconcileUnrealizedCastsPass</span></a></span></span><span> </span><span id="local-6989586621679687586"><span class="annot"><span class="annottext">PassManager
+</span><a href="#local-6989586621679687586"><span class="hs-identifier hs-var">pm</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
 </span><span id="line-474"></span><span>  </span><span class="annot"><span class="">[C.exp| void {
     mlirPassManagerAddOwnedPass($(MlirPassManager pm), mlirCreateConversionReconcileUnrealizedCastsPass())
   } |]</span></span><span>

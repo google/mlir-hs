@@ -12,36 +12,47 @@
 </span><span id="line-12"></span><span class="hs-comment">-- See the License for the specific language governing permissions and</span><span>
 </span><span id="line-13"></span><span class="hs-comment">-- limitations under the License.</span><span>
 </span><span id="line-14"></span><span>
-</span><span id="line-15"></span><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">MLIR.AST.Dialect.LLVM</span><span> </span><span class="hs-special">(</span><span>
-</span><span id="line-16"></span><span>  </span><span class="annot"><span class="hs-comment">-- * Types</span></span><span>
-</span><span id="line-17"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier">Type</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span>
-</span><span id="line-18"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier">Array</span></a></span><span>
-</span><span id="line-19"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier">Void</span></a></span><span>
-</span><span id="line-20"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier">LiteralStruct</span></a></span><span>
-</span><span id="line-21"></span><span>  </span><span class="annot"><span class="hs-comment">-- * Operations</span></span><span>
-</span><span id="line-22"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">module</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.Generated.LLVM.html"><span class="hs-identifier">MLIR.AST.Dialect.Generated.LLVM</span></a></span><span>
-</span><span id="line-23"></span><span>  </span><span class="hs-special">)</span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-24"></span><span>
-</span><span id="line-25"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.Generated.LLVM.html"><span class="hs-identifier">MLIR.AST.Dialect.Generated.LLVM</span></a></span><span>
-</span><span id="line-26"></span><span>
-</span><span id="line-27"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Typeable</span></span><span>
-</span><span id="line-28"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad.IO.Class</span></span><span>
-</span><span id="line-29"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad.Trans.Cont</span></span><span>
-</span><span id="line-30"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Language.C.Inline</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">C</span></span><span>
+</span><span id="line-15"></span><span class="hs-pragma">{-# LANGUAGE DeriveFunctor #-}</span><span>
+</span><span id="line-16"></span><span class="hs-keyword">module</span><span> </span><span class="hs-identifier">MLIR.AST.Dialect.LLVM</span><span> </span><span class="hs-special">(</span><span>
+</span><span id="line-17"></span><span>  </span><span class="annot"><span class="hs-comment">-- * Types</span></span><span>
+</span><span id="line-18"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier">Type</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span>
+</span><span id="line-19"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier">Array</span></a></span><span>
+</span><span id="line-20"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier">Void</span></a></span><span>
+</span><span id="line-21"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier">LiteralStruct</span></a></span><span>
+</span><span id="line-22"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Pointer"><span class="hs-identifier">Pointer</span></a></span><span>
+</span><span id="line-23"></span><span>  </span><span class="annot"><span class="hs-comment">-- * Operations</span></span><span>
+</span><span id="line-24"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier">GEPIndex</span></a></span><span class="hs-special">(</span><span class="hs-glyph">..</span><span class="hs-special">)</span><span>
+</span><span id="line-25"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GetElementPtr"><span class="hs-identifier">GetElementPtr</span></a></span><span>
+</span><span id="line-26"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#getelementptr"><span class="hs-identifier">getelementptr</span></a></span><span>
+</span><span id="line-27"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="hs-keyword">module</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.Generated.LLVM.html"><span class="hs-identifier">MLIR.AST.Dialect.Generated.LLVM</span></a></span><span>
+</span><span id="line-28"></span><span>  </span><span class="hs-special">)</span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-29"></span><span>
+</span><span id="line-30"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.Generated.LLVM.html"><span class="hs-identifier">MLIR.AST.Dialect.Generated.LLVM</span></a></span><span>
 </span><span id="line-31"></span><span>
-</span><span id="line-32"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.AST.html"><span class="hs-identifier">MLIR.AST</span></a></span><span>           </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">AST</span></span><span>
-</span><span id="line-33"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.AST.Serialize.html"><span class="hs-identifier">MLIR.AST.Serialize</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">AST</span></span><span>
-</span><span id="line-34"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.Native.html"><span class="hs-identifier">MLIR.Native</span></a></span><span>        </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">Native</span></span><span>
-</span><span id="line-35"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html"><span class="hs-identifier">MLIR.Native.FFI</span></a></span><span>    </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">Native</span></span><span>
-</span><span id="line-36"></span><span>
-</span><span id="line-37"></span><span class="hs-identifier">C.context</span><span> </span><span class="hs-operator">$</span><span> </span><span class="hs-identifier">C.baseCtx</span><span> </span><span class="hs-operator">&lt;&gt;</span><span> </span><span class="hs-identifier">Native.mlirCtx</span><span>
-</span><span id="line-38"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/Dialect/LLVM.h&quot;</span><span>
+</span><span id="line-32"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Int</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="hs-identifier">Int32</span></span><span class="hs-special">)</span><span>
+</span><span id="line-33"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Data.Array.IArray</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">IArray</span></span><span>
+</span><span id="line-34"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Data.Map.Strict</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">M</span></span><span>
+</span><span id="line-35"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Data.Typeable</span></span><span>
+</span><span id="line-36"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad.IO.Class</span></span><span>
+</span><span id="line-37"></span><span class="hs-keyword">import</span><span> </span><span class="annot"><span class="hs-identifier">Control.Monad.Trans.Cont</span></span><span>
+</span><span id="line-38"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><span class="hs-identifier">Language.C.Inline</span></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">C</span></span><span>
 </span><span id="line-39"></span><span>
-</span><span id="line-40"></span><span class="hs-keyword">data</span><span> </span><span id="Type"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier hs-var">Type</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="ArrayType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-var">ArrayType</span></a></span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
-</span><span id="line-41"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span id="VoidType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#VoidType"><span class="hs-identifier hs-var">VoidType</span></a></span></span><span>
-</span><span id="line-42"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span id="LiteralStructType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-var">LiteralStructType</span></a></span></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span class="hs-special">]</span><span>
-</span><span id="line-43"></span><span>          </span><span class="hs-comment">-- TODO(apaszke): Structures, functions, vectors, etc.</span><span>
-</span><span id="line-44"></span><span>          </span><span class="hs-keyword">deriving</span><span> </span><span id="local-6989586621679683413"><span id="local-6989586621679683421"><span class="annot"><span class="annottext">Type -&gt; Type -&gt; Bool
+</span><span id="line-40"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.AST.html"><span class="hs-identifier">MLIR.AST</span></a></span><span>           </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">AST</span></span><span>
+</span><span id="line-41"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.AST.Builder.html"><span class="hs-identifier">MLIR.AST.Builder</span></a></span><span>   </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">AST</span></span><span>
+</span><span id="line-42"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html"><span class="hs-identifier">MLIR.AST.IStorableArray</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">AST</span></span><span>
+</span><span id="line-43"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.AST.Serialize.html"><span class="hs-identifier">MLIR.AST.Serialize</span></a></span><span> </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">AST</span></span><span>
+</span><span id="line-44"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.Native.html"><span class="hs-identifier">MLIR.Native</span></a></span><span>        </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">Native</span></span><span>
+</span><span id="line-45"></span><span class="hs-keyword">import</span><span> </span><span class="hs-keyword">qualified</span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html"><span class="hs-identifier">MLIR.Native.FFI</span></a></span><span>    </span><span class="hs-keyword">as</span><span> </span><span class="annot"><span class="hs-identifier">Native</span></span><span>
+</span><span id="line-46"></span><span>
+</span><span id="line-47"></span><span class="hs-identifier">C.context</span><span> </span><span class="hs-operator">$</span><span> </span><span class="hs-identifier">C.baseCtx</span><span> </span><span class="hs-operator">&lt;&gt;</span><span> </span><span class="hs-identifier">Native.mlirCtx</span><span>
+</span><span id="line-48"></span><span class="hs-identifier">C.include</span><span> </span><span class="hs-string">&quot;mlir-c/Dialect/LLVM.h&quot;</span><span>
+</span><span id="line-49"></span><span>
+</span><span id="line-50"></span><span class="hs-keyword">data</span><span> </span><span id="Type"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier hs-var">Type</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="ArrayType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-var">ArrayType</span></a></span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
+</span><span id="line-51"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span id="VoidType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#VoidType"><span class="hs-identifier hs-var">VoidType</span></a></span></span><span>
+</span><span id="line-52"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span id="LiteralStructType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-var">LiteralStructType</span></a></span></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-53"></span><span>          </span><span class="hs-glyph">|</span><span> </span><span id="PointerType"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#PointerType"><span class="hs-identifier hs-var">PointerType</span></a></span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span>
+</span><span id="line-54"></span><span>          </span><span class="hs-comment">-- TODO(apaszke): Structures, functions, vectors, etc.</span><span>
+</span><span id="line-55"></span><span>          </span><span class="hs-keyword">deriving</span><span> </span><span id="local-6989586621679684608"><span id="local-6989586621679684617"><span class="annot"><span class="annottext">Type -&gt; Type -&gt; Bool
 (Type -&gt; Type -&gt; Bool) -&gt; (Type -&gt; Type -&gt; Bool) -&gt; Eq Type
 forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
 $c== :: Type -&gt; Type -&gt; Bool
@@ -49,43 +60,43 @@ $c== :: Type -&gt; Type -&gt; Bool
 $c/= :: Type -&gt; Type -&gt; Bool
 /= :: Type -&gt; Type -&gt; Bool
 </span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span>
-</span><span id="line-45"></span><span>
-</span><span id="line-46"></span><span class="hs-keyword">instance</span><span> </span><span class="annot"><a href="MLIR.AST.Serialize.html#FromAST"><span class="hs-identifier hs-type">AST.FromAST</span></a></span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier hs-type">Type</span></a></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Type"><span class="hs-identifier hs-type">Native.Type</span></a></span><span> </span><span class="hs-keyword">where</span><span>
-</span><span id="line-47"></span><span>  </span><span id="local-6989586621679683444"><span class="annot"><span class="annottext">fromAST :: Context -&gt; ValueAndBlockMapping -&gt; Type -&gt; IO Type
-</span><a href="#local-6989586621679683444"><span class="hs-identifier hs-var hs-var hs-var hs-var">fromAST</span></a></span></span><span> </span><span id="local-6989586621679683446"><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679683446"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679683447"><span class="annot"><span class="annottext">ValueAndBlockMapping
-</span><a href="#local-6989586621679683447"><span class="hs-identifier hs-var">env</span></a></span></span><span> </span><span id="local-6989586621679683448"><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683448"><span class="hs-identifier hs-var">ty</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683448"><span class="hs-identifier hs-var">ty</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-48"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-type">ArrayType</span></a></span><span> </span><span id="local-6989586621679683449"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679683449"><span class="hs-identifier hs-var">size</span></a></span></span><span> </span><span id="local-6989586621679683450"><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683450"><span class="hs-identifier hs-var">t</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-49"></span><span>      </span><span id="local-6989586621679683451"><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683451"><span class="hs-identifier hs-var">nt</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Context -&gt; ValueAndBlockMapping -&gt; Type -&gt; IO Type
+</span><span id="line-56"></span><span>
+</span><span id="line-57"></span><span class="hs-keyword">instance</span><span> </span><span class="annot"><a href="MLIR.AST.Serialize.html#FromAST"><span class="hs-identifier hs-type">AST.FromAST</span></a></span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier hs-type">Type</span></a></span><span> </span><span class="annot"><a href="MLIR.Native.FFI.html#Type"><span class="hs-identifier hs-type">Native.Type</span></a></span><span> </span><span class="hs-keyword">where</span><span>
+</span><span id="line-58"></span><span>  </span><span id="local-6989586621679684642"><span class="annot"><span class="annottext">fromAST :: Context -&gt; ValueAndBlockMapping -&gt; Type -&gt; IO Type
+</span><a href="#local-6989586621679684642"><span class="hs-identifier hs-var hs-var hs-var hs-var">fromAST</span></a></span></span><span> </span><span id="local-6989586621679684644"><span class="annot"><span class="annottext">Context
+</span><a href="#local-6989586621679684644"><span class="hs-identifier hs-var">ctx</span></a></span></span><span> </span><span id="local-6989586621679684645"><span class="annot"><span class="annottext">ValueAndBlockMapping
+</span><a href="#local-6989586621679684645"><span class="hs-identifier hs-var">env</span></a></span></span><span> </span><span id="local-6989586621679684646"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684646"><span class="hs-identifier hs-var">ty</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684646"><span class="hs-identifier hs-var">ty</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-59"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-type">ArrayType</span></a></span><span> </span><span id="local-6989586621679684647"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679684647"><span class="hs-identifier hs-var">size</span></a></span></span><span> </span><span id="local-6989586621679684648"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684648"><span class="hs-identifier hs-var">t</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-60"></span><span>      </span><span id="local-6989586621679684649"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684649"><span class="hs-identifier hs-var">nt</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Context -&gt; ValueAndBlockMapping -&gt; Type -&gt; IO Type
 forall ast native.
 FromAST ast native =&gt;
 Context -&gt; ValueAndBlockMapping -&gt; ast -&gt; IO native
 </span><a href="MLIR.AST.Serialize.html#fromAST"><span class="hs-identifier hs-var">AST.fromAST</span></a></span><span> </span><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679683446"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ValueAndBlockMapping
-</span><a href="#local-6989586621679683447"><span class="hs-identifier hs-var">env</span></a></span><span> </span><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683450"><span class="hs-identifier hs-var">t</span></a></span><span>
-</span><span id="line-50"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679683452"><span class="annot"><span class="annottext">nsize :: CUInt
-</span><a href="#local-6989586621679683452"><span class="hs-identifier hs-var hs-var">nsize</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CUInt
+</span><a href="#local-6989586621679684644"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ValueAndBlockMapping
+</span><a href="#local-6989586621679684645"><span class="hs-identifier hs-var">env</span></a></span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684648"><span class="hs-identifier hs-var">t</span></a></span><span>
+</span><span id="line-61"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679684650"><span class="annot"><span class="annottext">nsize :: CUInt
+</span><a href="#local-6989586621679684650"><span class="hs-identifier hs-var hs-var">nsize</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CUInt
 forall a b. (Integral a, Num b) =&gt; a -&gt; b
 </span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679683449"><span class="hs-identifier hs-var">size</span></a></span><span>
-</span><span id="line-51"></span><span>      </span><span class="annot"><span class="">[C.exp| MlirType { mlirLLVMArrayTypeGet($(MlirType nt), $(unsigned int nsize)) } |]</span></span><span>
-</span><span id="line-52"></span><span>    </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684647"><span class="hs-identifier hs-var">size</span></a></span><span>
+</span><span id="line-62"></span><span>      </span><span class="annot"><span class="">[C.exp| MlirType { mlirLLVMArrayTypeGet($(MlirType nt), $(unsigned int nsize)) } |]</span></span><span>
+</span><span id="line-63"></span><span>    </span><span class="annot"><span class="annottext">Type
 </span><a href="MLIR.AST.Dialect.LLVM.html#VoidType"><span class="hs-identifier hs-var">VoidType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="">[C.exp| MlirType { mlirLLVMVoidTypeGet($(MlirContext ctx)) } |]</span></span><span>
-</span><span id="line-53"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-type">LiteralStructType</span></a></span><span> </span><span id="local-6989586621679683461"><span class="annot"><span class="annottext">[Type]
-</span><a href="#local-6989586621679683461"><span class="hs-identifier hs-var">fields</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">ContT Type IO Type -&gt; IO Type
+</span><span id="line-64"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-type">LiteralStructType</span></a></span><span> </span><span id="local-6989586621679684659"><span class="annot"><span class="annottext">[Type]
+</span><a href="#local-6989586621679684659"><span class="hs-identifier hs-var">fields</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">ContT Type IO Type -&gt; IO Type
 forall (m :: * -&gt; *) r. Monad m =&gt; ContT r m r -&gt; m r
 </span><span class="hs-identifier hs-var">evalContT</span></span><span> </span><span class="annot"><span class="annottext">(ContT Type IO Type -&gt; IO Type) -&gt; ContT Type IO Type -&gt; IO Type
 forall a b. (a -&gt; b) -&gt; a -&gt; b
 </span><span class="hs-operator hs-var">$</span></span><span> </span><span class="hs-keyword">do</span><span>
-</span><span id="line-54"></span><span>      </span><span class="hs-special">(</span><span id="local-6989586621679683463"><span class="annot"><span class="annottext">CIntPtr
-</span><a href="#local-6989586621679683463"><span class="hs-identifier hs-var">numFields</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679683464"><span class="annot"><span class="annottext">Ptr Type
-</span><a href="#local-6989586621679683464"><span class="hs-identifier hs-var">nativeFields</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Context
+</span><span id="line-65"></span><span>      </span><span class="hs-special">(</span><span id="local-6989586621679684661"><span class="annot"><span class="annottext">CIntPtr
+</span><a href="#local-6989586621679684661"><span class="hs-identifier hs-var">numFields</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684662"><span class="annot"><span class="annottext">Ptr Type
+</span><a href="#local-6989586621679684662"><span class="hs-identifier hs-var">nativeFields</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Context
 -&gt; ValueAndBlockMapping
 -&gt; [Type]
 -&gt; ContT Type IO (CIntPtr, Ptr Type)
@@ -96,10 +107,10 @@ Context
 -&gt; [ast]
 -&gt; ContT r IO (CIntPtr, Ptr native)
 </span><a href="MLIR.AST.Serialize.html#packFromAST"><span class="hs-identifier hs-var">AST.packFromAST</span></a></span><span> </span><span class="annot"><span class="annottext">Context
-</span><a href="#local-6989586621679683446"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ValueAndBlockMapping
-</span><a href="#local-6989586621679683447"><span class="hs-identifier hs-var">env</span></a></span><span> </span><span class="annot"><span class="annottext">[Type]
-</span><a href="#local-6989586621679683461"><span class="hs-identifier hs-var">fields</span></a></span><span>
-</span><span id="line-55"></span><span>      </span><span class="annot"><span class="annottext">IO Type -&gt; ContT Type IO Type
+</span><a href="#local-6989586621679684644"><span class="hs-identifier hs-var">ctx</span></a></span><span> </span><span class="annot"><span class="annottext">ValueAndBlockMapping
+</span><a href="#local-6989586621679684645"><span class="hs-identifier hs-var">env</span></a></span><span> </span><span class="annot"><span class="annottext">[Type]
+</span><a href="#local-6989586621679684659"><span class="hs-identifier hs-var">fields</span></a></span><span>
+</span><span id="line-66"></span><span>      </span><span class="annot"><span class="annottext">IO Type -&gt; ContT Type IO Type
 forall a. IO a -&gt; ContT Type IO a
 forall (m :: * -&gt; *) a. MonadIO m =&gt; IO a -&gt; m a
 </span><span class="hs-identifier hs-var">liftIO</span></span><span> </span><span class="annot"><span class="annottext">(IO Type -&gt; ContT Type IO Type) -&gt; IO Type -&gt; ContT Type IO Type
@@ -108,53 +119,443 @@ forall a b. (a -&gt; b) -&gt; a -&gt; b
         mlirLLVMStructTypeLiteralGet($(MlirContext ctx), $(intptr_t numFields),
                                      $(MlirType* nativeFields), false)
       } |]</span></span><span>
-</span><span id="line-59"></span><span>
-</span><span id="line-60"></span><span>
-</span><span id="line-61"></span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier hs-type">Type</span></a></span><span>
-</span><span id="line-62"></span><span id="castLLVMType"><span class="annot"><span class="annottext">castLLVMType :: Type -&gt; Maybe Type
-</span><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-var hs-var">castLLVMType</span></a></span></span><span> </span><span id="local-6989586621679683475"><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683475"><span class="hs-identifier hs-var">ty</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683475"><span class="hs-identifier hs-var">ty</span></a></span><span> </span><span class="hs-keyword">of</span><span>
-</span><span id="line-63"></span><span>  </span><span class="annot"><a href="MLIR.AST.html#DialectType"><span class="hs-identifier hs-type">AST.DialectType</span></a></span><span> </span><span id="local-6989586621679683482"><span class="annot"><span class="annottext">t
-</span><a href="#local-6989586621679683482"><span class="hs-identifier hs-var">dty</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">t -&gt; Maybe Type
+</span><span id="line-70"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#PointerType"><span class="hs-identifier hs-type">PointerType</span></a></span><span> </span><span id="local-6989586621679684672"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679684672"><span class="hs-identifier hs-var">addrSpace</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-71"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span id="local-6989586621679684673"><span class="annot"><span class="annottext">nativeAddrSpace :: CUInt
+</span><a href="#local-6989586621679684673"><span class="hs-identifier hs-var hs-var">nativeAddrSpace</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int -&gt; CUInt
+forall a b. (Integral a, Num b) =&gt; a -&gt; b
+</span><span class="hs-identifier hs-var">fromIntegral</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679684672"><span class="hs-identifier hs-var">addrSpace</span></a></span><span>
+</span><span id="line-72"></span><span>      </span><span class="annot"><span class="">[C.exp| MlirType {
+        mlirLLVMPointerTypeGet($(MlirContext ctx), $(unsigned int nativeAddrSpace))
+      } |]</span></span><span>
+</span><span id="line-75"></span><span>
+</span><span id="line-76"></span><span>
+</span><span id="line-77"></span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Type"><span class="hs-identifier hs-type">Type</span></a></span><span>
+</span><span id="line-78"></span><span id="castLLVMType"><span class="annot"><span class="annottext">castLLVMType :: Type -&gt; Maybe Type
+</span><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-var hs-var">castLLVMType</span></a></span></span><span> </span><span id="local-6989586621679684680"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684680"><span class="hs-identifier hs-var">ty</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684680"><span class="hs-identifier hs-var">ty</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-79"></span><span>  </span><span class="annot"><a href="MLIR.AST.html#DialectType"><span class="hs-identifier hs-type">AST.DialectType</span></a></span><span> </span><span id="local-6989586621679684687"><span class="annot"><span class="annottext">t
+</span><a href="#local-6989586621679684687"><span class="hs-identifier hs-var">dty</span></a></span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">t -&gt; Maybe Type
 forall a b. (Typeable a, Typeable b) =&gt; a -&gt; Maybe b
 </span><span class="hs-identifier hs-var">cast</span></span><span> </span><span class="annot"><span class="annottext">t
-</span><a href="#local-6989586621679683482"><span class="hs-identifier hs-var">dty</span></a></span><span>
-</span><span id="line-64"></span><span>  </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684687"><span class="hs-identifier hs-var">dty</span></a></span><span>
+</span><span id="line-80"></span><span>  </span><span class="annot"><span class="annottext">Type
 </span><span class="hs-identifier">_</span></span><span>                   </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Maybe Type
 forall a. Maybe a
 </span><span class="hs-identifier hs-var">Nothing</span></span><span>
-</span><span id="line-65"></span><span>
-</span><span id="line-66"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier hs-type">Array</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
-</span><span id="line-67"></span><span class="hs-keyword">pattern</span><span> </span><span id="Array"><span id="%24mArray"><span id="%24bArray"><span class="annot"><span class="annottext">$mArray :: forall {r}. Type -&gt; (Int -&gt; Type -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
+</span><span id="line-81"></span><span>
+</span><span id="line-82"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier hs-type">Array</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
+</span><span id="line-83"></span><span class="hs-keyword">pattern</span><span> </span><span id="Array"><span id="%24mArray"><span id="%24bArray"><span class="annot"><span class="annottext">$mArray :: forall {r}. Type -&gt; (Int -&gt; Type -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
 $bArray :: Int -&gt; Type -&gt; Type
-</span><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier hs-var hs-var hs-var hs-var">Array</span></a></span></span></span></span><span> </span><span class="annot"><a href="#local-6989586621679683486"><span class="hs-identifier hs-type">n</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679683487"><span class="hs-identifier hs-type">t</span></a></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-type">ArrayType</span></a></span><span> </span><span id="local-6989586621679683486"><span class="annot"><a href="#local-6989586621679683486"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span id="local-6989586621679683487"><span class="annot"><a href="#local-6989586621679683487"><span class="hs-identifier hs-var">t</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-68"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier hs-var">Array</span></a></span><span> </span><span id="local-6989586621679683488"><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679683488"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span id="local-6989586621679683489"><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683489"><span class="hs-identifier hs-var">t</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
+</span><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier hs-var hs-var hs-var hs-var">Array</span></a></span></span></span></span><span> </span><span class="annot"><a href="#local-6989586621679684691"><span class="hs-identifier hs-type">n</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684692"><span class="hs-identifier hs-type">t</span></a></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-type">ArrayType</span></a></span><span> </span><span id="local-6989586621679684691"><span class="annot"><a href="#local-6989586621679684691"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span id="local-6989586621679684692"><span class="annot"><a href="#local-6989586621679684692"><span class="hs-identifier hs-var">t</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-84"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Array"><span class="hs-identifier hs-var">Array</span></a></span><span> </span><span id="local-6989586621679684693"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679684693"><span class="hs-identifier hs-var">n</span></a></span></span><span> </span><span id="local-6989586621679684694"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684694"><span class="hs-identifier hs-var">t</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
 forall t. (Typeable t, Eq t, FromAST t Type) =&gt; t -&gt; Type
 </span><a href="MLIR.AST.html#DialectType"><span class="hs-identifier hs-var">AST.DialectType</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Type -&gt; Type
 </span><a href="MLIR.AST.Dialect.LLVM.html#ArrayType"><span class="hs-identifier hs-var">ArrayType</span></a></span><span> </span><span class="annot"><span class="annottext">Int
-</span><a href="#local-6989586621679683488"><span class="hs-identifier hs-var">n</span></a></span><span> </span><span class="annot"><span class="annottext">Type
-</span><a href="#local-6989586621679683489"><span class="hs-identifier hs-var">t</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-69"></span><span>
-</span><span id="line-70"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier hs-type">Void</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
-</span><span id="line-71"></span><span class="hs-keyword">pattern</span><span> </span><span id="Void"><span id="%24mVoid"><span id="%24bVoid"><span class="annot"><span class="annottext">$mVoid :: forall {r}. Type -&gt; ((# #) -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
+</span><a href="#local-6989586621679684693"><span class="hs-identifier hs-var">n</span></a></span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684694"><span class="hs-identifier hs-var">t</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-85"></span><span>
+</span><span id="line-86"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier hs-type">Void</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
+</span><span id="line-87"></span><span class="hs-keyword">pattern</span><span> </span><span id="Void"><span id="%24mVoid"><span id="%24bVoid"><span class="annot"><span class="annottext">$mVoid :: forall {r}. Type -&gt; ((# #) -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
 $bVoid :: Type
 </span><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier hs-var hs-var hs-var hs-var">Void</span></a></span></span></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#VoidType"><span class="hs-identifier hs-type">VoidType</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-72"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier hs-var">Void</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
+</span><span id="line-88"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Void"><span class="hs-identifier hs-var">Void</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
 forall t. (Typeable t, Eq t, FromAST t Type) =&gt; t -&gt; Type
 </span><a href="MLIR.AST.html#DialectType"><span class="hs-identifier hs-var">AST.DialectType</span></a></span><span> </span><span class="annot"><span class="annottext">Type
 </span><a href="MLIR.AST.Dialect.LLVM.html#VoidType"><span class="hs-identifier hs-var">VoidType</span></a></span><span>
-</span><span id="line-73"></span><span>
-</span><span id="line-74"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier hs-type">LiteralStruct</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
-</span><span id="line-75"></span><span class="hs-keyword">pattern</span><span> </span><span id="LiteralStruct"><span id="%24mLiteralStruct"><span id="%24bLiteralStruct"><span class="annot"><span class="annottext">$mLiteralStruct :: forall {r}. Type -&gt; ([Type] -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
+</span><span id="line-89"></span><span>
+</span><span id="line-90"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier hs-type">LiteralStruct</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
+</span><span id="line-91"></span><span class="hs-keyword">pattern</span><span> </span><span id="LiteralStruct"><span id="%24mLiteralStruct"><span id="%24bLiteralStruct"><span class="annot"><span class="annottext">$mLiteralStruct :: forall {r}. Type -&gt; ([Type] -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
 $bLiteralStruct :: [Type] -&gt; Type
-</span><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier hs-var hs-var hs-var hs-var">LiteralStruct</span></a></span></span></span></span><span> </span><span class="annot"><a href="#local-6989586621679683494"><span class="hs-identifier hs-type">fields</span></a></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-type">LiteralStructType</span></a></span><span> </span><span id="local-6989586621679683494"><span class="annot"><a href="#local-6989586621679683494"><span class="hs-identifier hs-var">fields</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
-</span><span id="line-76"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier hs-var">LiteralStruct</span></a></span><span> </span><span id="local-6989586621679683495"><span class="annot"><span class="annottext">[Type]
-</span><a href="#local-6989586621679683495"><span class="hs-identifier hs-var">fields</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
+</span><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier hs-var hs-var hs-var hs-var">LiteralStruct</span></a></span></span></span></span><span> </span><span class="annot"><a href="#local-6989586621679684699"><span class="hs-identifier hs-type">fields</span></a></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-type">LiteralStructType</span></a></span><span> </span><span id="local-6989586621679684699"><span class="annot"><a href="#local-6989586621679684699"><span class="hs-identifier hs-var">fields</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-92"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#LiteralStruct"><span class="hs-identifier hs-var">LiteralStruct</span></a></span><span> </span><span id="local-6989586621679684700"><span class="annot"><span class="annottext">[Type]
+</span><a href="#local-6989586621679684700"><span class="hs-identifier hs-var">fields</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
 forall t. (Typeable t, Eq t, FromAST t Type) =&gt; t -&gt; Type
 </span><a href="MLIR.AST.html#DialectType"><span class="hs-identifier hs-var">AST.DialectType</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">[Type] -&gt; Type
 </span><a href="MLIR.AST.Dialect.LLVM.html#LiteralStructType"><span class="hs-identifier hs-var">LiteralStructType</span></a></span><span> </span><span class="annot"><span class="annottext">[Type]
-</span><a href="#local-6989586621679683495"><span class="hs-identifier hs-var">fields</span></a></span><span class="hs-special">)</span><span>
-</span><span id="line-77"></span></pre></body></html>
+</span><a href="#local-6989586621679684700"><span class="hs-identifier hs-var">fields</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-93"></span><span>
+</span><span id="line-94"></span><span class="annot"><span class="hs-comment">-- | An opaque LLVM pointer type in the given address space (0 for default).</span></span><span>
+</span><span id="line-95"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Pointer"><span class="hs-identifier hs-type">Pointer</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
+</span><span id="line-96"></span><span class="hs-keyword">pattern</span><span> </span><span id="Pointer"><span id="%24mPointer"><span id="%24bPointer"><span class="annot"><span class="annottext">$mPointer :: forall {r}. Type -&gt; (Int -&gt; r) -&gt; ((# #) -&gt; r) -&gt; r
+$bPointer :: Int -&gt; Type
+</span><a href="MLIR.AST.Dialect.LLVM.html#Pointer"><span class="hs-identifier hs-var hs-var hs-var hs-var">Pointer</span></a></span></span></span></span><span> </span><span class="annot"><a href="#local-6989586621679684703"><span class="hs-identifier hs-type">addrSpace</span></a></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#castLLVMType"><span class="hs-identifier hs-type">castLLVMType</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#PointerType"><span class="hs-identifier hs-type">PointerType</span></a></span><span> </span><span id="local-6989586621679684703"><span class="annot"><a href="#local-6989586621679684703"><span class="hs-identifier hs-var">addrSpace</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-97"></span><span>  </span><span class="hs-keyword">where</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#Pointer"><span class="hs-identifier hs-var">Pointer</span></a></span><span> </span><span id="local-6989586621679684704"><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679684704"><span class="hs-identifier hs-var">addrSpace</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Type
+forall t. (Typeable t, Eq t, FromAST t Type) =&gt; t -&gt; Type
+</span><a href="MLIR.AST.html#DialectType"><span class="hs-identifier hs-var">AST.DialectType</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int -&gt; Type
+</span><a href="MLIR.AST.Dialect.LLVM.html#PointerType"><span class="hs-identifier hs-var">PointerType</span></a></span><span> </span><span class="annot"><span class="annottext">Int
+</span><a href="#local-6989586621679684704"><span class="hs-identifier hs-var">addrSpace</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-98"></span><span>
+</span><span id="line-99"></span><span class="hs-comment">--------------------------------------------------------------------------------</span><span>
+</span><span id="line-100"></span><span class="hs-comment">-- Hand-written operations</span><span>
+</span><span id="line-101"></span><span>
+</span><span id="line-102"></span><span class="hs-comment">-- | Sentinel value used by MLIR's @llvm.getelementptr@ to mark dynamic indices</span><span>
+</span><span id="line-103"></span><span class="hs-comment">-- in @rawConstantIndices@ (@LLVM::GEPOp::kDynamicIndex@).</span><span>
+</span><span id="line-104"></span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#gepDynamicIndex"><span class="hs-identifier hs-type">gepDynamicIndex</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int32</span></span><span>
+</span><span id="line-105"></span><span id="gepDynamicIndex"><span class="annot"><span class="annottext">gepDynamicIndex :: Int32
+</span><a href="MLIR.AST.Dialect.LLVM.html#gepDynamicIndex"><span class="hs-identifier hs-var hs-var">gepDynamicIndex</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Int32
+forall a. Bounded a =&gt; a
+</span><span class="hs-identifier hs-var">minBound</span></span><span>
+</span><span id="line-106"></span><span>
+</span><span id="line-107"></span><span class="hs-comment">-- | An index for @llvm.getelementptr@: either a constant 32-bit integer or a</span><span>
+</span><span id="line-108"></span><span class="hs-comment">-- dynamic SSA operand.</span><span>
+</span><span id="line-109"></span><span class="hs-keyword">data</span><span> </span><span id="GEPIndex"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier hs-var">GEPIndex</span></a></span></span><span> </span><span id="local-6989586621679684510"><span class="annot"><a href="#local-6989586621679684510"><span class="hs-identifier hs-type">operand</span></a></span></span><span>
+</span><span id="line-110"></span><span>  </span><span class="hs-glyph">=</span><span> </span><span id="GEPConst"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPConst"><span class="hs-identifier hs-var">GEPConst</span></a></span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int32</span></span><span>
+</span><span id="line-111"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span id="GEPDynamic"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPDynamic"><span class="hs-identifier hs-var">GEPDynamic</span></a></span></span><span> </span><span class="annot"><a href="#local-6989586621679684510"><span class="hs-identifier hs-type">operand</span></a></span><span>
+</span><span id="line-112"></span><span>  </span><span class="hs-keyword">deriving</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679684711"><span id="local-6989586621679684716"><span class="annot"><span class="annottext">GEPIndex operand -&gt; GEPIndex operand -&gt; Bool
+(GEPIndex operand -&gt; GEPIndex operand -&gt; Bool)
+-&gt; (GEPIndex operand -&gt; GEPIndex operand -&gt; Bool)
+-&gt; Eq (GEPIndex operand)
+forall operand.
+Eq operand =&gt;
+GEPIndex operand -&gt; GEPIndex operand -&gt; Bool
+forall a. (a -&gt; a -&gt; Bool) -&gt; (a -&gt; a -&gt; Bool) -&gt; Eq a
+$c== :: forall operand.
+Eq operand =&gt;
+GEPIndex operand -&gt; GEPIndex operand -&gt; Bool
+== :: GEPIndex operand -&gt; GEPIndex operand -&gt; Bool
+$c/= :: forall operand.
+Eq operand =&gt;
+GEPIndex operand -&gt; GEPIndex operand -&gt; Bool
+/= :: GEPIndex operand -&gt; GEPIndex operand -&gt; Bool
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Eq</span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684721"><span id="local-6989586621679684729"><span id="local-6989586621679684733"><span class="annot"><span class="annottext">Int -&gt; GEPIndex operand -&gt; ShowS
+[GEPIndex operand] -&gt; ShowS
+GEPIndex operand -&gt; String
+(Int -&gt; GEPIndex operand -&gt; ShowS)
+-&gt; (GEPIndex operand -&gt; String)
+-&gt; ([GEPIndex operand] -&gt; ShowS)
+-&gt; Show (GEPIndex operand)
+forall operand. Show operand =&gt; Int -&gt; GEPIndex operand -&gt; ShowS
+forall operand. Show operand =&gt; [GEPIndex operand] -&gt; ShowS
+forall operand. Show operand =&gt; GEPIndex operand -&gt; String
+forall a.
+(Int -&gt; a -&gt; ShowS) -&gt; (a -&gt; String) -&gt; ([a] -&gt; ShowS) -&gt; Show a
+$cshowsPrec :: forall operand. Show operand =&gt; Int -&gt; GEPIndex operand -&gt; ShowS
+showsPrec :: Int -&gt; GEPIndex operand -&gt; ShowS
+$cshow :: forall operand. Show operand =&gt; GEPIndex operand -&gt; String
+show :: GEPIndex operand -&gt; String
+$cshowList :: forall operand. Show operand =&gt; [GEPIndex operand] -&gt; ShowS
+showList :: [GEPIndex operand] -&gt; ShowS
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var hs-var hs-var">Show</span></span></span></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684737"><span id="local-6989586621679684739"><span class="annot"><span class="annottext">(forall a b. (a -&gt; b) -&gt; GEPIndex a -&gt; GEPIndex b)
+-&gt; (forall a b. a -&gt; GEPIndex b -&gt; GEPIndex a) -&gt; Functor GEPIndex
+forall a b. a -&gt; GEPIndex b -&gt; GEPIndex a
+forall a b. (a -&gt; b) -&gt; GEPIndex a -&gt; GEPIndex b
+forall (f :: * -&gt; *).
+(forall a b. (a -&gt; b) -&gt; f a -&gt; f b)
+-&gt; (forall a b. a -&gt; f b -&gt; f a) -&gt; Functor f
+$cfmap :: forall a b. (a -&gt; b) -&gt; GEPIndex a -&gt; GEPIndex b
+fmap :: forall a b. (a -&gt; b) -&gt; GEPIndex a -&gt; GEPIndex b
+$c&lt;$ :: forall a b. a -&gt; GEPIndex b -&gt; GEPIndex a
+&lt;$ :: forall a b. a -&gt; GEPIndex b -&gt; GEPIndex a
+</span><span class="hs-identifier hs-var hs-var hs-var hs-var hs-var hs-var">Functor</span></span></span></span><span class="hs-special">)</span><span>
+</span><span id="line-113"></span><span>
+</span><span id="line-114"></span><span id="local-6989586621679684499"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#encodeGEPIndices"><span class="hs-identifier hs-type">encodeGEPIndices</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier hs-type">GEPIndex</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684499"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="hs-special">[</span><span class="annot"><span class="hs-identifier hs-type">Int32</span></span><span class="hs-special">]</span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="#local-6989586621679684499"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">]</span><span class="hs-special">)</span></span><span>
+</span><span id="line-115"></span><span id="encodeGEPIndices"><span class="annot"><span class="annottext">encodeGEPIndices :: forall operand. [GEPIndex operand] -&gt; ([Int32], [operand])
+</span><a href="MLIR.AST.Dialect.LLVM.html#encodeGEPIndices"><span class="hs-identifier hs-var hs-var">encodeGEPIndices</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(GEPIndex operand -&gt; ([Int32], [operand]) -&gt; ([Int32], [operand]))
+-&gt; ([Int32], [operand])
+-&gt; [GEPIndex operand]
+-&gt; ([Int32], [operand])
+forall a b. (a -&gt; b -&gt; b) -&gt; b -&gt; [a] -&gt; b
+forall (t :: * -&gt; *) a b.
+Foldable t =&gt;
+(a -&gt; b -&gt; b) -&gt; b -&gt; t a -&gt; b
+</span><span class="hs-identifier hs-var">foldr</span></span><span> </span><span class="annot"><span class="annottext">GEPIndex operand -&gt; ([Int32], [operand]) -&gt; ([Int32], [operand])
+forall {a}. GEPIndex a -&gt; ([Int32], [a]) -&gt; ([Int32], [a])
+</span><a href="#local-6989586621679684745"><span class="hs-identifier hs-var">step</span></a></span><span> </span><span class="hs-special">(</span><span class="hs-special">[</span><span class="hs-special">]</span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span class="hs-special">)</span><span>
+</span><span id="line-116"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-117"></span><span>    </span><span id="local-6989586621679684745"><span class="annot"><span class="annottext">step :: GEPIndex a -&gt; ([Int32], [a]) -&gt; ([Int32], [a])
+</span><a href="#local-6989586621679684745"><span class="hs-identifier hs-var hs-var">step</span></a></span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPConst"><span class="hs-identifier hs-type">GEPConst</span></a></span><span> </span><span id="local-6989586621679684749"><span class="annot"><span class="annottext">Int32
+</span><a href="#local-6989586621679684749"><span class="hs-identifier hs-var">c</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679684750"><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684750"><span class="hs-identifier hs-var">cs</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684751"><span class="annot"><span class="annottext">[a]
+</span><a href="#local-6989586621679684751"><span class="hs-identifier hs-var">ds</span></a></span></span><span class="hs-special">)</span><span>
+</span><span id="line-118"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Int32
+</span><a href="#local-6989586621679684749"><span class="hs-identifier hs-var">c</span></a></span><span> </span><span class="annot"><span class="annottext">Int32 -&gt; Int32 -&gt; Bool
+forall a. Eq a =&gt; a -&gt; a -&gt; Bool
+</span><span class="hs-operator hs-var">==</span></span><span> </span><span class="annot"><span class="annottext">Int32
+</span><a href="MLIR.AST.Dialect.LLVM.html#gepDynamicIndex"><span class="hs-identifier hs-var">gepDynamicIndex</span></a></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-119"></span><span>          </span><span class="annot"><span class="annottext">String -&gt; ([Int32], [a])
+forall a. HasCallStack =&gt; String -&gt; a
+</span><span class="hs-identifier hs-var">error</span></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;LLVM.GetElementPtr: GEPConst cannot use minBound (reserved for dynamic indices)&quot;</span></span><span>
+</span><span id="line-120"></span><span>      </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><span class="hs-identifier hs-var">otherwise</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int32
+</span><a href="#local-6989586621679684749"><span class="hs-identifier hs-var">c</span></a></span><span> </span><span class="annot"><span class="annottext">Int32 -&gt; [Int32] -&gt; [Int32]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span> </span><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684750"><span class="hs-identifier hs-var">cs</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[a]
+</span><a href="#local-6989586621679684751"><span class="hs-identifier hs-var">ds</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-121"></span><span>    </span><span class="annot"><a href="#local-6989586621679684745"><span class="hs-identifier hs-var">step</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPDynamic"><span class="hs-identifier hs-type">GEPDynamic</span></a></span><span> </span><span id="local-6989586621679684753"><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679684753"><span class="hs-identifier hs-var">v</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679684754"><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684754"><span class="hs-identifier hs-var">cs</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684755"><span class="annot"><span class="annottext">[a]
+</span><a href="#local-6989586621679684755"><span class="hs-identifier hs-var">ds</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int32
+</span><a href="MLIR.AST.Dialect.LLVM.html#gepDynamicIndex"><span class="hs-identifier hs-var">gepDynamicIndex</span></a></span><span> </span><span class="annot"><span class="annottext">Int32 -&gt; [Int32] -&gt; [Int32]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span> </span><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684754"><span class="hs-identifier hs-var">cs</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">a
+</span><a href="#local-6989586621679684753"><span class="hs-identifier hs-var">v</span></a></span><span> </span><span class="annot"><span class="annottext">a -&gt; [a] -&gt; [a]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span> </span><span class="annot"><span class="annottext">[a]
+</span><a href="#local-6989586621679684755"><span class="hs-identifier hs-var">ds</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-122"></span><span>
+</span><span id="line-123"></span><span id="local-6989586621679684508"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-type">decodeGEPIndices</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="hs-special">[</span><span class="annot"><span class="hs-identifier hs-type">Int32</span></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="#local-6989586621679684508"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier hs-type">GEPIndex</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684508"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">]</span></span><span>
+</span><span id="line-124"></span><span id="decodeGEPIndices"><span class="annot"><span class="annottext">decodeGEPIndices :: forall operand. [Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+</span><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-var hs-var">decodeGEPIndices</span></a></span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[GEPIndex operand] -&gt; Maybe [GEPIndex operand]
+forall a. a -&gt; Maybe a
+</span><span class="hs-identifier hs-var">Just</span></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-125"></span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-var">decodeGEPIndices</span></a></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679684761"><span class="annot"><span class="annottext">Int32
+</span><a href="#local-6989586621679684761"><span class="hs-identifier hs-var">c</span></a></span></span><span class="annot"><span class="hs-glyph hs-type">:</span></span><span id="local-6989586621679684762"><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684762"><span class="hs-identifier hs-var">cs</span></a></span></span><span class="hs-special">)</span><span> </span><span id="local-6989586621679684763"><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684763"><span class="hs-identifier hs-var">ds</span></a></span></span><span>
+</span><span id="line-126"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Int32
+</span><a href="#local-6989586621679684761"><span class="hs-identifier hs-var">c</span></a></span><span> </span><span class="annot"><span class="annottext">Int32 -&gt; Int32 -&gt; Bool
+forall a. Eq a =&gt; a -&gt; a -&gt; Bool
+</span><span class="hs-operator hs-var">==</span></span><span> </span><span class="annot"><span class="annottext">Int32
+</span><a href="MLIR.AST.Dialect.LLVM.html#gepDynamicIndex"><span class="hs-identifier hs-var">gepDynamicIndex</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684763"><span class="hs-identifier hs-var">ds</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-127"></span><span>      </span><span class="hs-special">(</span><span id="local-6989586621679684764"><span class="annot"><span class="annottext">operand
+</span><a href="#local-6989586621679684764"><span class="hs-identifier hs-var">d</span></a></span></span><span class="annot"><span class="hs-glyph hs-type">:</span></span><span id="local-6989586621679684765"><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684765"><span class="hs-identifier hs-var">ds'</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">operand -&gt; GEPIndex operand
+forall operand. operand -&gt; GEPIndex operand
+</span><a href="MLIR.AST.Dialect.LLVM.html#GEPDynamic"><span class="hs-identifier hs-var">GEPDynamic</span></a></span><span> </span><span class="annot"><span class="annottext">operand
+</span><a href="#local-6989586621679684764"><span class="hs-identifier hs-var">d</span></a></span><span> </span><span class="annot"><span class="annottext">GEPIndex operand -&gt; [GEPIndex operand] -&gt; [GEPIndex operand]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">([GEPIndex operand] -&gt; [GEPIndex operand])
+-&gt; Maybe [GEPIndex operand] -&gt; Maybe [GEPIndex operand]
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">[Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+forall operand. [Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+</span><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-var">decodeGEPIndices</span></a></span><span> </span><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684762"><span class="hs-identifier hs-var">cs</span></a></span><span> </span><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684765"><span class="hs-identifier hs-var">ds'</span></a></span><span>
+</span><span id="line-128"></span><span>      </span><span class="hs-special">[</span><span class="hs-special">]</span><span>      </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Maybe [GEPIndex operand]
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span>
+</span><span id="line-129"></span><span>  </span><span class="hs-glyph">|</span><span> </span><span class="annot"><span class="annottext">Bool
+</span><span class="hs-identifier hs-var">otherwise</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int32 -&gt; GEPIndex operand
+forall operand. Int32 -&gt; GEPIndex operand
+</span><a href="MLIR.AST.Dialect.LLVM.html#GEPConst"><span class="hs-identifier hs-var">GEPConst</span></a></span><span> </span><span class="annot"><span class="annottext">Int32
+</span><a href="#local-6989586621679684761"><span class="hs-identifier hs-var">c</span></a></span><span> </span><span class="annot"><span class="annottext">GEPIndex operand -&gt; [GEPIndex operand] -&gt; [GEPIndex operand]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">([GEPIndex operand] -&gt; [GEPIndex operand])
+-&gt; Maybe [GEPIndex operand] -&gt; Maybe [GEPIndex operand]
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-operator hs-var">&lt;$&gt;</span></span><span> </span><span class="annot"><span class="annottext">[Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+forall operand. [Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+</span><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-var">decodeGEPIndices</span></a></span><span> </span><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684762"><span class="hs-identifier hs-var">cs</span></a></span><span> </span><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684763"><span class="hs-identifier hs-var">ds</span></a></span><span>
+</span><span id="line-130"></span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-var">decodeGEPIndices</span></a></span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">operand
+</span><span class="hs-identifier">_</span></span><span class="annot"><span class="hs-glyph hs-type">:</span></span><span class="annot"><span class="annottext">[operand]
+</span><span class="hs-identifier">_</span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Maybe [GEPIndex operand]
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span>
+</span><span id="line-131"></span><span>
+</span><span id="line-132"></span><span id="local-6989586621679684514"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#matchGEPOp"><span class="hs-identifier hs-type">matchGEPOp</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.html#AbstractOperation"><span class="hs-identifier hs-type">AST.AbstractOperation</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684514"><span class="hs-identifier hs-type">operand</span></a></span><span>
+</span><span id="line-133"></span><span>           </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Maybe</span></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.html#Location"><span class="hs-identifier hs-type">AST.Location</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><a href="#local-6989586621679684514"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">,</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier hs-type">GEPIndex</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684514"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">]</span><span class="hs-special">)</span></span><span>
+</span><span id="line-134"></span><span id="matchGEPOp"><span class="annot"><span class="annottext">matchGEPOp :: forall operand.
+AbstractOperation operand
+-&gt; Maybe (Location, Type, Type, operand, [GEPIndex operand])
+</span><a href="MLIR.AST.Dialect.LLVM.html#matchGEPOp"><span class="hs-identifier hs-var hs-var">matchGEPOp</span></a></span></span><span> </span><span class="annot"><a href="MLIR.AST.html#Operation"><span class="hs-identifier hs-type">AST.Operation</span></a></span><span>
+</span><span id="line-135"></span><span>  </span><span class="hs-special">{</span><span> </span><span class="annot"><span class="annottext">opName :: forall operand. AbstractOperation operand -&gt; Name
+</span><a href="MLIR.AST.html#opName"><span class="hs-identifier hs-var">AST.opName</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Name
+</span><span class="hs-string">&quot;llvm.getelementptr&quot;</span></span><span>
+</span><span id="line-136"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opLocation :: forall operand. AbstractOperation operand -&gt; Location
+</span><a href="MLIR.AST.html#opLocation"><span class="hs-identifier hs-var">AST.opLocation</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="local-6989586621679684784"><span class="annot"><span class="annottext">Location
+</span><a href="#local-6989586621679684784"><span class="hs-identifier hs-var">loc</span></a></span></span><span>
+</span><span id="line-137"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opResultTypes :: forall operand. AbstractOperation operand -&gt; ResultTypes
+</span><a href="MLIR.AST.html#opResultTypes"><span class="hs-identifier hs-var">AST.opResultTypes</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><a href="MLIR.AST.html#Explicit"><span class="hs-identifier hs-type">AST.Explicit</span></a></span><span> </span><span class="hs-special">[</span><span id="local-6989586621679684787"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684787"><span class="hs-identifier hs-var">resTy</span></a></span></span><span class="hs-special">]</span><span>
+</span><span id="line-138"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opOperands :: forall operand. AbstractOperation operand -&gt; [operand]
+</span><a href="MLIR.AST.html#opOperands"><span class="hs-identifier hs-var">AST.opOperands</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="local-6989586621679684789"><span class="annot"><span class="annottext">operand
+</span><a href="#local-6989586621679684789"><span class="hs-identifier hs-var">base</span></a></span></span><span> </span><span class="annot"><span class="hs-glyph hs-type">:</span></span><span> </span><span id="local-6989586621679684790"><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684790"><span class="hs-identifier hs-var">dynOperands</span></a></span></span><span>
+</span><span id="line-139"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opRegions :: forall operand. AbstractOperation operand -&gt; [Region]
+</span><a href="MLIR.AST.html#opRegions"><span class="hs-identifier hs-var">AST.opRegions</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-140"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opSuccessors :: forall operand. AbstractOperation operand -&gt; [Name]
+</span><a href="MLIR.AST.html#opSuccessors"><span class="hs-identifier hs-var">AST.opSuccessors</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-141"></span><span>  </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opAttributes :: forall operand. AbstractOperation operand -&gt; Map Name Attribute
+</span><a href="MLIR.AST.html#opAttributes"><span class="hs-identifier hs-var">AST.opAttributes</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span id="local-6989586621679684794"><span class="annot"><span class="annottext">Map Name Attribute
+</span><a href="#local-6989586621679684794"><span class="hs-identifier hs-var">attrs</span></a></span></span><span>
+</span><span id="line-142"></span><span>  </span><span class="hs-special">}</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-143"></span><span>    </span><span class="annot"><a href="MLIR.AST.html#TypeAttr"><span class="hs-identifier hs-type">AST.TypeAttr</span></a></span><span> </span><span id="local-6989586621679684796"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684796"><span class="hs-identifier hs-var">elemTy</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Name -&gt; Map Name Attribute -&gt; Maybe Attribute
+forall k a. Ord k =&gt; k -&gt; Map k a -&gt; Maybe a
+</span><span class="hs-identifier hs-var">M.lookup</span></span><span> </span><span class="annot"><span class="annottext">Name
+</span><span class="hs-string">&quot;elem_type&quot;</span></span><span> </span><span class="annot"><span class="annottext">Map Name Attribute
+</span><a href="#local-6989586621679684794"><span class="hs-identifier hs-var">attrs</span></a></span><span>
+</span><span id="line-144"></span><span>    </span><span class="annot"><a href="MLIR.AST.html#DenseArrayAttr"><span class="hs-identifier hs-type">AST.DenseArrayAttr</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.html#DenseInt32"><span class="hs-identifier hs-type">AST.DenseInt32</span></a></span><span> </span><span id="local-6989586621679684808"><span class="annot"><span class="annottext">IStorableArray i Int32
+</span><a href="#local-6989586621679684808"><span class="hs-identifier hs-var">rawArr</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Name -&gt; Map Name Attribute -&gt; Maybe Attribute
+forall k a. Ord k =&gt; k -&gt; Map k a -&gt; Maybe a
+</span><span class="hs-identifier hs-var">M.lookup</span></span><span> </span><span class="annot"><span class="annottext">Name
+</span><span class="hs-string">&quot;rawConstantIndices&quot;</span></span><span> </span><span class="annot"><span class="annottext">Map Name Attribute
+</span><a href="#local-6989586621679684794"><span class="hs-identifier hs-var">attrs</span></a></span><span>
+</span><span id="line-145"></span><span>    </span><span id="local-6989586621679684809"><span class="annot"><span class="annottext">[GEPIndex operand]
+</span><a href="#local-6989586621679684809"><span class="hs-identifier hs-var">indices</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">[Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+forall operand. [Int32] -&gt; [operand] -&gt; Maybe [GEPIndex operand]
+</span><a href="MLIR.AST.Dialect.LLVM.html#decodeGEPIndices"><span class="hs-identifier hs-var">decodeGEPIndices</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">IStorableArray i Int32 -&gt; [Int32]
+forall (a :: * -&gt; * -&gt; *) e i. (IArray a e, Ix i) =&gt; a i e -&gt; [e]
+</span><span class="hs-identifier hs-var">IArray.elems</span></span><span> </span><span class="annot"><span class="annottext">IStorableArray i Int32
+</span><a href="#local-6989586621679684808"><span class="hs-identifier hs-var">rawArr</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684790"><span class="hs-identifier hs-var">dynOperands</span></a></span><span>
+</span><span id="line-146"></span><span>    </span><span class="annot"><span class="annottext">(Location, Type, Type, operand, [GEPIndex operand])
+-&gt; Maybe (Location, Type, Type, operand, [GEPIndex operand])
+forall a. a -&gt; Maybe a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><span class="hs-identifier hs-var">pure</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Location
+</span><a href="#local-6989586621679684784"><span class="hs-identifier hs-var">loc</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684787"><span class="hs-identifier hs-var">resTy</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684796"><span class="hs-identifier hs-var">elemTy</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">operand
+</span><a href="#local-6989586621679684789"><span class="hs-identifier hs-var">base</span></a></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[GEPIndex operand]
+</span><a href="#local-6989586621679684809"><span class="hs-identifier hs-var">indices</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-147"></span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#matchGEPOp"><span class="hs-identifier hs-var">matchGEPOp</span></a></span><span> </span><span class="annot"><span class="annottext">AbstractOperation operand
+</span><span class="hs-identifier">_</span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Maybe (Location, Type, Type, operand, [GEPIndex operand])
+forall a. Maybe a
+</span><span class="hs-identifier hs-var">Nothing</span></span><span>
+</span><span id="line-148"></span><span>
+</span><span id="line-149"></span><span class="annot"><span class="hs-comment">-- | Bidirectional pattern for @llvm.getelementptr@.</span></span><span>
+</span><span id="line-150"></span><span class="hs-keyword">pattern</span><span> </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GetElementPtr"><span class="hs-identifier hs-type">GetElementPtr</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span id="local-6989586621679684540"><span class="annot"><a href="MLIR.AST.html#Location"><span class="hs-identifier hs-type">AST.Location</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>
+</span><span id="line-151"></span><span>                      </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="#local-6989586621679684540"><span class="hs-identifier hs-type">operand</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier hs-type">GEPIndex</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684540"><span class="hs-identifier hs-type">operand</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-152"></span><span>                      </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#AbstractOperation"><span class="hs-identifier hs-type">AST.AbstractOperation</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684540"><span class="hs-identifier hs-type">operand</span></a></span></span><span>
+</span><span id="line-153"></span><span class="hs-keyword">pattern</span><span> </span><span id="GetElementPtr"><span id="%24mGetElementPtr"><span id="%24bGetElementPtr"><span class="annot"><span class="annottext">$mGetElementPtr :: forall {r} {operand}.
+AbstractOperation operand
+-&gt; (Location -&gt; Type -&gt; Type -&gt; operand -&gt; [GEPIndex operand] -&gt; r)
+-&gt; ((# #) -&gt; r)
+-&gt; r
+$bGetElementPtr :: forall operand.
+Location
+-&gt; Type
+-&gt; Type
+-&gt; operand
+-&gt; [GEPIndex operand]
+-&gt; AbstractOperation operand
+</span><a href="MLIR.AST.Dialect.LLVM.html#GetElementPtr"><span class="hs-identifier hs-var hs-var hs-var hs-var">GetElementPtr</span></a></span></span></span></span><span> </span><span class="annot"><a href="#local-6989586621679684813"><span class="hs-identifier hs-type">loc</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684814"><span class="hs-identifier hs-type">resTy</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684815"><span class="hs-identifier hs-type">elemTy</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684816"><span class="hs-identifier hs-type">base</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684817"><span class="hs-identifier hs-type">indices</span></a></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="hs-special">(</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#matchGEPOp"><span class="hs-identifier hs-type">matchGEPOp</span></a></span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="hs-identifier hs-type">Just</span></span><span> </span><span class="hs-special">(</span><span id="local-6989586621679684813"><span class="annot"><a href="#local-6989586621679684813"><span class="hs-identifier hs-var">loc</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684814"><span class="annot"><a href="#local-6989586621679684814"><span class="hs-identifier hs-var">resTy</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684815"><span class="annot"><a href="#local-6989586621679684815"><span class="hs-identifier hs-var">elemTy</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684816"><span class="annot"><a href="#local-6989586621679684816"><span class="hs-identifier hs-var">base</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684817"><span class="annot"><a href="#local-6989586621679684817"><span class="hs-identifier hs-var">indices</span></a></span></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-154"></span><span>  </span><span class="hs-keyword">where</span><span>
+</span><span id="line-155"></span><span>    </span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GetElementPtr"><span class="hs-identifier hs-var">GetElementPtr</span></a></span><span> </span><span id="local-6989586621679684818"><span class="annot"><span class="annottext">Location
+</span><a href="#local-6989586621679684818"><span class="hs-identifier hs-var">loc</span></a></span></span><span> </span><span id="local-6989586621679684819"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684819"><span class="hs-identifier hs-var">resTy</span></a></span></span><span> </span><span id="local-6989586621679684820"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684820"><span class="hs-identifier hs-var">elemTy</span></a></span></span><span> </span><span id="local-6989586621679684821"><span class="annot"><span class="annottext">operand
+</span><a href="#local-6989586621679684821"><span class="hs-identifier hs-var">base</span></a></span></span><span> </span><span id="local-6989586621679684822"><span class="annot"><span class="annottext">[GEPIndex operand]
+</span><a href="#local-6989586621679684822"><span class="hs-identifier hs-var">indices</span></a></span></span><span> </span><span class="hs-glyph">=</span><span>
+</span><span id="line-156"></span><span>      </span><span class="hs-keyword">let</span><span> </span><span class="hs-special">(</span><span id="local-6989586621679684823"><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684823"><span class="hs-identifier hs-var">rawConstants</span></a></span></span><span class="hs-special">,</span><span> </span><span id="local-6989586621679684824"><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684824"><span class="hs-identifier hs-var">dynOperands</span></a></span></span><span class="hs-special">)</span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[GEPIndex operand] -&gt; ([Int32], [operand])
+forall operand. [GEPIndex operand] -&gt; ([Int32], [operand])
+</span><a href="MLIR.AST.Dialect.LLVM.html#encodeGEPIndices"><span class="hs-identifier hs-var">encodeGEPIndices</span></a></span><span> </span><span class="annot"><span class="annottext">[GEPIndex operand]
+</span><a href="#local-6989586621679684822"><span class="hs-identifier hs-var">indices</span></a></span><span>
+</span><span id="line-157"></span><span>          </span><span class="annot"><a href="#local-6989586621679684825"><span class="hs-identifier hs-type">rawArr</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.IStorableArray.html#IStorableArray"><span class="hs-identifier hs-type">AST.IStorableArray</span></a></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int</span></span><span> </span><span class="annot"><span class="hs-identifier hs-type">Int32</span></span><span>
+</span><span id="line-158"></span><span>          </span><span id="local-6989586621679684825"><span class="annot"><span class="annottext">rawArr :: IStorableArray Int Int32
+</span><a href="#local-6989586621679684825"><span class="hs-identifier hs-var hs-var">rawArr</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">(Int, Int) -&gt; [Int32] -&gt; IStorableArray Int Int32
+forall (a :: * -&gt; * -&gt; *) e i.
+(IArray a e, Ix i) =&gt;
+(i, i) -&gt; [e] -&gt; a i e
+</span><span class="hs-identifier hs-var">IArray.listArray</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">0</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">[Int32] -&gt; Int
+forall a. [a] -&gt; Int
+forall (t :: * -&gt; *) a. Foldable t =&gt; t a -&gt; Int
+</span><span class="hs-identifier hs-var">length</span></span><span> </span><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684823"><span class="hs-identifier hs-var">rawConstants</span></a></span><span> </span><span class="annot"><span class="annottext">Int -&gt; Int -&gt; Int
+forall a. Num a =&gt; a -&gt; a -&gt; a
+</span><span class="hs-glyph hs-var">-</span></span><span> </span><span class="annot"><span class="annottext">Int
+</span><span class="hs-number">1</span></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[Int32]
+</span><a href="#local-6989586621679684823"><span class="hs-identifier hs-var">rawConstants</span></a></span><span>
+</span><span id="line-159"></span><span>      </span><span class="hs-keyword">in</span><span> </span><span class="annot"><a href="MLIR.AST.html#Operation"><span class="hs-identifier hs-type">AST.Operation</span></a></span><span>
+</span><span id="line-160"></span><span>        </span><span class="hs-special">{</span><span> </span><span class="annot"><span class="annottext">opName :: Name
+</span><a href="MLIR.AST.html#opName"><span class="hs-identifier hs-var">AST.opName</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Name
+</span><span class="hs-string">&quot;llvm.getelementptr&quot;</span></span><span>
+</span><span id="line-161"></span><span>        </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opLocation :: Location
+</span><a href="MLIR.AST.html#opLocation"><span class="hs-identifier hs-var">AST.opLocation</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">Location
+</span><a href="#local-6989586621679684818"><span class="hs-identifier hs-var">loc</span></a></span><span>
+</span><span id="line-162"></span><span>        </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opResultTypes :: ResultTypes
+</span><a href="MLIR.AST.html#opResultTypes"><span class="hs-identifier hs-var">AST.opResultTypes</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[Type] -&gt; ResultTypes
+</span><a href="MLIR.AST.html#Explicit"><span class="hs-identifier hs-var">AST.Explicit</span></a></span><span> </span><span class="hs-special">[</span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684819"><span class="hs-identifier hs-var">resTy</span></a></span><span class="hs-special">]</span><span>
+</span><span id="line-163"></span><span>        </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opOperands :: [operand]
+</span><a href="MLIR.AST.html#opOperands"><span class="hs-identifier hs-var">AST.opOperands</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">operand
+</span><a href="#local-6989586621679684821"><span class="hs-identifier hs-var">base</span></a></span><span> </span><span class="annot"><span class="annottext">operand -&gt; [operand] -&gt; [operand]
+forall a. a -&gt; [a] -&gt; [a]
+</span><span class="hs-glyph hs-var">:</span></span><span> </span><span class="annot"><span class="annottext">[operand]
+</span><a href="#local-6989586621679684824"><span class="hs-identifier hs-var">dynOperands</span></a></span><span>
+</span><span id="line-164"></span><span>        </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opRegions :: [Region]
+</span><a href="MLIR.AST.html#opRegions"><span class="hs-identifier hs-var">AST.opRegions</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-165"></span><span>        </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opSuccessors :: [Name]
+</span><a href="MLIR.AST.html#opSuccessors"><span class="hs-identifier hs-var">AST.opSuccessors</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-special">[</span><span class="hs-special">]</span><span>
+</span><span id="line-166"></span><span>        </span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">opAttributes :: Map Name Attribute
+</span><a href="MLIR.AST.html#opAttributes"><span class="hs-identifier hs-var">AST.opAttributes</span></a></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="annot"><span class="annottext">[(Name, Attribute)] -&gt; Map Name Attribute
+forall k a. Ord k =&gt; [(k, a)] -&gt; Map k a
+</span><span class="hs-identifier hs-var">M.fromList</span></span><span>
+</span><span id="line-167"></span><span>            </span><span class="hs-special">[</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Name
+</span><span class="hs-string">&quot;elem_type&quot;</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">Type -&gt; Attribute
+</span><a href="MLIR.AST.html#TypeAttr"><span class="hs-identifier hs-var">AST.TypeAttr</span></a></span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684820"><span class="hs-identifier hs-var">elemTy</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-168"></span><span>            </span><span class="hs-special">,</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Name
+</span><span class="hs-string">&quot;rawConstantIndices&quot;</span></span><span class="hs-special">,</span><span> </span><span class="annot"><span class="annottext">DenseElements -&gt; Attribute
+</span><a href="MLIR.AST.html#DenseArrayAttr"><span class="hs-identifier hs-var">AST.DenseArrayAttr</span></a></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">IStorableArray Int Int32 -&gt; DenseElements
+forall i. (Show i, Ix i) =&gt; IStorableArray i Int32 -&gt; DenseElements
+</span><a href="MLIR.AST.html#DenseInt32"><span class="hs-identifier hs-var">AST.DenseInt32</span></a></span><span> </span><span class="annot"><span class="annottext">IStorableArray Int Int32
+</span><a href="#local-6989586621679684825"><span class="hs-identifier hs-var">rawArr</span></a></span><span class="hs-special">)</span><span class="hs-special">)</span><span>
+</span><span id="line-169"></span><span>            </span><span class="hs-special">]</span><span>
+</span><span id="line-170"></span><span>        </span><span class="hs-special">}</span><span>
+</span><span id="line-171"></span><span>
+</span><span id="line-172"></span><span class="annot"><span class="hs-comment">-- | A builder for @llvm.getelementptr@.</span></span><span>
+</span><span id="line-173"></span><span id="local-6989586621679684551"><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#getelementptr"><span class="hs-identifier hs-type">getelementptr</span></a></span><span> </span><span class="hs-glyph">::</span><span> </span><span class="annot"><a href="MLIR.AST.Builder.html#MonadBlockBuilder"><span class="hs-identifier hs-type">AST.MonadBlockBuilder</span></a></span><span> </span><span class="annot"><a href="#local-6989586621679684551"><span class="hs-identifier hs-type">m</span></a></span><span>
+</span><span id="line-174"></span><span>              </span><span class="hs-glyph">=&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>              </span><span class="annot"><span class="hs-comment">-- ^ Result pointer type.</span></span><span>
+</span><span id="line-175"></span><span>              </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.html#Type"><span class="hs-identifier hs-type">AST.Type</span></a></span><span>              </span><span class="annot"><span class="hs-comment">-- ^ Base element type (@elem_type@).</span></span><span>
+</span><span id="line-176"></span><span>              </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="MLIR.AST.Builder.html#Value"><span class="hs-identifier hs-type">AST.Value</span></a></span><span>             </span><span class="annot"><span class="hs-comment">-- ^ Base pointer operand.</span></span><span>
+</span><span id="line-177"></span><span>              </span><span class="hs-glyph">-&gt;</span><span> </span><span class="hs-special">[</span><span class="annot"><a href="MLIR.AST.Dialect.LLVM.html#GEPIndex"><span class="hs-identifier hs-type">GEPIndex</span></a></span><span> </span><span class="annot"><a href="MLIR.AST.Builder.html#Value"><span class="hs-identifier hs-type">AST.Value</span></a></span><span class="hs-special">]</span><span>  </span><span class="annot"><span class="hs-comment">-- ^ Constant and dynamic indices.</span></span><span>
+</span><span id="line-178"></span><span>              </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><a href="#local-6989586621679684551"><span class="hs-identifier hs-type">m</span></a></span><span> </span><span class="annot"><a href="MLIR.AST.Builder.html#Value"><span class="hs-identifier hs-type">AST.Value</span></a></span></span><span>
+</span><span id="line-179"></span><span id="getelementptr"><span class="annot"><span class="annottext">getelementptr :: forall (m :: * -&gt; *).
+MonadBlockBuilder m =&gt;
+Type -&gt; Type -&gt; Value -&gt; [GEPIndex Value] -&gt; m Value
+</span><a href="MLIR.AST.Dialect.LLVM.html#getelementptr"><span class="hs-identifier hs-var hs-var">getelementptr</span></a></span></span><span> </span><span id="local-6989586621679684844"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684844"><span class="hs-identifier hs-var">resTy</span></a></span></span><span> </span><span id="local-6989586621679684845"><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684845"><span class="hs-identifier hs-var">elemTy</span></a></span></span><span> </span><span id="local-6989586621679684846"><span class="annot"><span class="annottext">Value
+</span><a href="#local-6989586621679684846"><span class="hs-identifier hs-var">base</span></a></span></span><span> </span><span id="local-6989586621679684847"><span class="annot"><span class="annottext">[GEPIndex Value]
+</span><a href="#local-6989586621679684847"><span class="hs-identifier hs-var">indices</span></a></span></span><span> </span><span class="hs-glyph">=</span><span> </span><span class="hs-keyword">do</span><span>
+</span><span id="line-180"></span><span>  </span><span id="local-6989586621679684848"><span class="annot"><span class="annottext">[Value]
+</span><a href="#local-6989586621679684848"><span class="hs-identifier hs-var">res</span></a></span></span><span> </span><span class="hs-glyph">&lt;-</span><span> </span><span class="annot"><span class="annottext">Operation -&gt; m [Value]
+forall (m :: * -&gt; *). MonadBlockBuilder m =&gt; Operation -&gt; m [Value]
+</span><a href="MLIR.AST.Builder.html#emitOp"><span class="hs-identifier hs-var">AST.emitOp</span></a></span><span> </span><span class="annot"><span class="annottext">(Operation -&gt; m [Value]) -&gt; Operation -&gt; m [Value]
+forall a b. (a -&gt; b) -&gt; a -&gt; b
+</span><span class="hs-operator hs-var">$</span></span><span> </span><span class="annot"><span class="annottext">Location -&gt; Type -&gt; Type -&gt; Name -&gt; [GEPIndex Name] -&gt; Operation
+forall operand.
+Location
+-&gt; Type
+-&gt; Type
+-&gt; operand
+-&gt; [GEPIndex operand]
+-&gt; AbstractOperation operand
+</span><a href="MLIR.AST.Dialect.LLVM.html#GetElementPtr"><span class="hs-identifier hs-var">GetElementPtr</span></a></span><span> </span><span class="annot"><span class="annottext">Location
+</span><a href="MLIR.AST.html#UnknownLocation"><span class="hs-identifier hs-var">AST.UnknownLocation</span></a></span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684844"><span class="hs-identifier hs-var">resTy</span></a></span><span> </span><span class="annot"><span class="annottext">Type
+</span><a href="#local-6989586621679684845"><span class="hs-identifier hs-var">elemTy</span></a></span><span>
+</span><span id="line-181"></span><span>           </span><span class="hs-special">(</span><span class="annot"><span class="annottext">Value -&gt; Name
+</span><a href="MLIR.AST.Builder.html#operand"><span class="hs-identifier hs-var">AST.operand</span></a></span><span> </span><span class="annot"><span class="annottext">Value
+</span><a href="#local-6989586621679684846"><span class="hs-identifier hs-var">base</span></a></span><span class="hs-special">)</span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(GEPIndex Value -&gt; GEPIndex Name)
+-&gt; [GEPIndex Value] -&gt; [GEPIndex Name]
+forall a b. (a -&gt; b) -&gt; [a] -&gt; [b]
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-identifier hs-var">fmap</span></span><span> </span><span class="hs-special">(</span><span class="annot"><span class="annottext">(Value -&gt; Name) -&gt; GEPIndex Value -&gt; GEPIndex Name
+forall a b. (a -&gt; b) -&gt; GEPIndex a -&gt; GEPIndex b
+forall (f :: * -&gt; *) a b. Functor f =&gt; (a -&gt; b) -&gt; f a -&gt; f b
+</span><span class="hs-identifier hs-var">fmap</span></span><span> </span><span class="annot"><span class="annottext">Value -&gt; Name
+</span><a href="MLIR.AST.Builder.html#operand"><span class="hs-identifier hs-var">AST.operand</span></a></span><span class="hs-special">)</span><span> </span><span class="annot"><span class="annottext">[GEPIndex Value]
+</span><a href="#local-6989586621679684847"><span class="hs-identifier hs-var">indices</span></a></span><span class="hs-special">)</span><span>
+</span><span id="line-182"></span><span>  </span><span class="hs-keyword">case</span><span> </span><span class="annot"><span class="annottext">[Value]
+</span><a href="#local-6989586621679684848"><span class="hs-identifier hs-var">res</span></a></span><span> </span><span class="hs-keyword">of</span><span>
+</span><span id="line-183"></span><span>    </span><span class="hs-special">[</span><span id="local-6989586621679684852"><span class="annot"><span class="annottext">Value
+</span><a href="#local-6989586621679684852"><span class="hs-identifier hs-var">v</span></a></span></span><span class="hs-special">]</span><span> </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">Value -&gt; m Value
+forall a. a -&gt; m a
+forall (f :: * -&gt; *) a. Applicative f =&gt; a -&gt; f a
+</span><span class="hs-identifier hs-var">pure</span></span><span> </span><span class="annot"><span class="annottext">Value
+</span><a href="#local-6989586621679684852"><span class="hs-identifier hs-var">v</span></a></span><span>
+</span><span id="line-184"></span><span>    </span><span class="annot"><span class="annottext">[Value]
+</span><span class="hs-identifier">_</span></span><span>   </span><span class="hs-glyph">-&gt;</span><span> </span><span class="annot"><span class="annottext">String -&gt; m Value
+forall a. HasCallStack =&gt; String -&gt; a
+</span><span class="hs-identifier hs-var">error</span></span><span> </span><span class="annot"><span class="annottext">String
+</span><span class="hs-string">&quot;LLVM.getelementptr: expected single result&quot;</span></span><span>
+</span><span id="line-185"></span></pre></body></html>
