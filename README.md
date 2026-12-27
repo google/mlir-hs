@@ -8,6 +8,12 @@ provide release-specifi branches in the future, but only once the API stabilizes
 For now your best bet is to develop against MLIR built from source. See the
 [Building MLIR from source](#building-mlir-from-source) section for guidance.
 
+## Documentation
+
+Haddock API documentation for `main` is published at
+<https://google.github.io/mlir-hs/>. You can also build it locally with
+`stack haddock --no-haddock-deps`.
+
 ## Building
 
 The only prerequisite for building mlir-hs is that you have MLIR installed
