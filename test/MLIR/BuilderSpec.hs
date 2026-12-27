@@ -17,6 +17,7 @@ module MLIR.BuilderSpec where
 import Test.Hspec
 
 import Control.Monad.Identity
+import Control.Exception (evaluate)
 
 import MLIR.AST
 import MLIR.AST.Builder
@@ -25,6 +26,7 @@ import qualified Data.ByteString as BS
 import qualified MLIR.AST.Dialect.Arith as Arith
 import qualified MLIR.AST.Dialect.ControlFlow as Cf
 import qualified MLIR.AST.Dialect.Func as Func
+import qualified MLIR.AST.Dialect.LLVM as LLVM
 import qualified MLIR.Native as MLIR
 
 
@@ -78,6 +80,38 @@ spec = do
                     Func.return [result]
                   endOfRegion
       verifyAndDump m
+
+    it "Can construct and match llvm.getelementptr" $ do
+      let ptrTy = LLVM.Pointer 0
+          i32 = IntegerType Signless 32
+          i64 = IntegerType Signless 64
+          structTy = LLVM.LiteralStruct [i32, Float32Type]
+          m = runIdentity $ buildModule $
+                buildSimpleFunction "gep_test" [ptrTy] NoAttrs do
+                  base <- blockArgument ptrTy
+                  idx <- blockArgument i64
+                  p0 <- LLVM.getelementptr ptrTy structTy base [LLVM.GEPDynamic idx, LLVM.GEPConst 1]
+                  p1 <- LLVM.getelementptr ptrTy Float32Type p0 [LLVM.GEPConst 3]
+                  Func.return [p1]
+      MLIR.withContext \ctx -> do
+        MLIR.registerAllDialects ctx
+        nativeOp <- fromAST ctx (mempty, mempty) m
+        MLIR.verifyOperation nativeOp >>= (`shouldBe` True)
+        str <- MLIR.showOperation nativeOp
+        str `shouldSatisfy` BS.isInfixOf "llvm.getelementptr %arg0[%arg1, 1] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.struct<(i32, f32)>"
+        str `shouldSatisfy` BS.isInfixOf "llvm.getelementptr %0[3] : (!llvm.ptr) -> !llvm.ptr, f32"
+      let gepOp :: Operation
+          gepOp = LLVM.GetElementPtr UnknownLocation ptrTy structTy "base"
+                    [LLVM.GEPDynamic "idx", LLVM.GEPConst 1]
+      case gepOp of
+        LLVM.GetElementPtr UnknownLocation resTy elemTy base idxs -> do
+          (resTy == ptrTy) `shouldBe` True
+          (elemTy == structTy) `shouldBe` True
+          base `shouldBe` "base"
+          idxs `shouldBe` [LLVM.GEPDynamic "idx", LLVM.GEPConst 1]
+        _ -> expectationFailure "LLVM.GetElementPtr failed to match"
+      evaluate (length (opOperands (LLVM.GetElementPtr UnknownLocation ptrTy Float32Type "base" [LLVM.GEPConst minBound] :: Operation)))
+        `shouldThrow` anyErrorCall
 
   it "location propagation in builder" $ do
       let f32 = Float32Type
