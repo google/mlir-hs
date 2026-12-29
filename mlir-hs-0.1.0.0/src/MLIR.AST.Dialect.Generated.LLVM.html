@@ -3092,8 +3092,8 @@ forall (m :: * -&gt; *). MonadBlockBuilder m =&gt; Operation -&gt; m [Value]
 </span><span id="line-1421"></span><span class="hs-comment">-- Example:</span><span>
 </span><span id="line-1422"></span><span class="hs-comment">-- @</span><span>
 </span><span id="line-1423"></span><span class="hs-comment">-- llvm.module.flags [</span><span>
-</span><span id="line-1424"></span><span class="hs-comment">--   \#llvm.mlir.module_flag\&lt;error, \&quot;wchar_size\&quot;, 4&gt;,</span><span>
-</span><span id="line-1425"></span><span class="hs-comment">--   \#llvm.mlir.module_flag\&lt;max, \&quot;PIC Level\&quot;, 2&gt;</span><span>
+</span><span id="line-1424"></span><span class="hs-comment">--   \#llvm.mlir.module_flag\&lt;error, \&quot;wchar_size\&quot;, 4 : i32&gt;,</span><span>
+</span><span id="line-1425"></span><span class="hs-comment">--   \#llvm.mlir.module_flag\&lt;max, \&quot;PIC Level\&quot;, 2 : i32&gt;</span><span>
 </span><span id="line-1426"></span><span class="hs-comment">-- ]</span><span>
 </span><span id="line-1427"></span><span class="hs-comment">-- @</span><span>
 </span><span id="line-1428"></span><span class="hs-comment">--   </span><span>
